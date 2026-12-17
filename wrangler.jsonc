@@ -14,14 +14,14 @@
     {
       "binding": "DB",
       "database_name": "vacanze-db",
-      "database_id": "REPLACE_WITH_D1_ID",
+      "database_id": "44c5f82f-5e31-4c27-b929-b6ee40fb68c3",
       "migrations_dir": "migrations"
     }
   ],
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true },
   "vars": {
-    "SITE_URL": "http://localhost:8787",
+    "SITE_URL": "https://case-vacanza.lario-tigullio.workers.dev",
     "BRAND_NAME": "Lario & Tigullio Homes",
     "HOST_NOTIFY_EMAIL": "prenotazioni@example.it",
     "EMAIL_FROM": "Lario & Tigullio Homes <prenotazioni@example.it>",

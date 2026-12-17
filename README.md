@@ -43,6 +43,12 @@ Poi:
 4. **Admin** `/admin/`: inserire listino stagionale, pulizie, tassa di soggiorno, CIN e URL iCal di export di Airbnb e Booking; copiare gli URL di export del sito nei rispettivi calendari importati delle OTA.
 5. **Dominio (register.it)**: aggiungere il dominio su Cloudflare, sostituire i nameserver nel pannello register.it con quelli assegnati da Cloudflare, poi Workers → Settings → Domains & Routes → Custom Domain (apex + www).
 
+### Deploy alternativo (file statici in Workers KV)
+
+Ambiente attuale: account Cloudflare personale, Worker `case-vacanza`, D1 `vacanze-db` (WEUR), KV `case-vacanza-site`, URL https://case-vacanza.lario-tigullio.workers.dev.
+
+Dove l'upload degli Static Assets di Wrangler non è possibile (es. un proxy che riscrive l'header `Authorization`), `npm run deploy:kv` carica `dist/` in KV e pubblica il Worker senza il blocco `assets` (config generata in `wrangler.kv.generated.json`). Il Worker serve i file da KV quando il binding `ASSETS` manca (`src/worker/static.ts`). Richiede `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` (permessi Workers Scripts, Workers KV, D1). Il deploy standard resta `npm run deploy`.
+
 ## Contenuti
 
 - Testi e servizi: `site/src/data/properties.ts`

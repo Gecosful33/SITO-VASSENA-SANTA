@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database;
-  ASSETS: Fetcher;
+  ASSETS?: Fetcher; // Workers Static Assets (deploy standard)
+  SITE_KV?: KVNamespace; // alternativa: file statici in KV (scripts/deploy-kv.mjs)
   // vars
   SITE_URL: string; // es. https://www.example.it (senza slash finale)
   BRAND_NAME: string;

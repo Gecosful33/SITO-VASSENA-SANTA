@@ -5,3 +5,4 @@ dist/
 site/.astro/
 .DS_Store
 .hallmark/shots/
+wrangler.kv.generated.json

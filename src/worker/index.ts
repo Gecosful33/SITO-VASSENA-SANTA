@@ -17,6 +17,7 @@ import { buildIcal, eventsToNights, type IcalEvent, parseIcal } from "./ical";
 import { createCheckoutSession, verifyStripeSignature } from "./stripe";
 import { sendBookingConfirmed, sendHostAlert } from "./email";
 import { verifyAccess } from "./access";
+import { serveStatic } from "./static";
 
 const HOLD_MS = 35 * 60_000; // > durata sessione Stripe (30 min)
 const SESSION_SEC = 30 * 60;
@@ -279,7 +280,7 @@ app.use("/api/admin/*", async (c, next) => {
   await next();
 });
 app.get("/admin", (c) => c.redirect("/admin/"));
-app.get("/admin/*", (c) => c.env.ASSETS.fetch(c.req.raw));
+app.get("/admin/*", (c) => serveStatic(c.req.raw, c.env));
 
 app.get("/api/admin/overview", async (c) => {
   const props = await listProperties(c.env.DB);
@@ -437,7 +438,7 @@ export async function syncIcal(env: Env) {
 }
 
 // Tutto il resto: asset statici (Astro).
-app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+app.all("*", (c) => serveStatic(c.req.raw, c.env));
 
 export default {
   fetch: app.fetch,
