@@ -1,0 +1,18 @@
+---
+// Redirect lingua: italiano di default, inglese se il browser non è in italiano.
+---
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lario & Tigullio Homes</title>
+    <meta http-equiv="refresh" content="0; url=/it/" />
+    <link rel="alternate" hreflang="it" href="/it/" />
+    <link rel="alternate" hreflang="en" href="/en/" />
+    <script is:inline>
+      var l = (navigator.language || "it").toLowerCase();
+      location.replace(l.indexOf("it") === 0 ? "/it/" : "/en/");
+    </script>
+  </head>
+  <body><a href="/it/">Italiano</a> · <a href="/en/">English</a></body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Admin · Case vacanza</title>
+<style>
+  :root { --ink:#1d2422; --mut:#5d6663; --line:#dcd6cb; --bg:#f6f2ea; --acc:#2f5d50; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; background:var(--ink); color:#fff; }
+  main { max-width:1200px; margin:0 auto; padding:24px; display:grid; gap:24px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:6px; padding:20px; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:17px; margin:0 0 12px; } h3 { font-size:15px; margin:18px 0 8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  input, select { font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:4px; }
+  input[type=number] { width:100px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px 16px; }
+  .grid label { display:grid; gap:3px; font-size:12px; color:var(--mut); }
+  .grid input { width:100%; }
+  button { font:inherit; padding:6px 12px; border-radius:4px; border:1px solid var(--ink); background:var(--ink); color:#fff; cursor:pointer; }
+  button.sec { background:#fff; color:var(--ink); }
+  button.danger { background:#a3361b; border-color:#a3361b; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-top:10px; }
+  .row label { display:grid; gap:3px; font-size:12px; color:var(--mut); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eee; }
+  .paid { background:#d8efe2; } .hold { background:#fff1cc; } .cancelled { background:#f6d5cf; }
+  code { font-size:12px; word-break:break-all; background:#f3f0ea; padding:2px 4px; border-radius:3px; }
+  #toast { position:fixed; bottom:20px; right:20px; background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; display:none; }
+  .mut { color:var(--mut); font-size:13px; }
+</style>
+</head>
+<body>
+<header><h1>Pannello prenotazioni</h1><span id="who" class="mut" style="color:#bbb"></span></header>
+<main>
+  <section>
+    <h2>Prenotazioni dirette</h2>
+    <table id="bookings"><thead><tr><th>Casa</th><th>Date</th><th>Ospite</th><th>Ospiti</th><th>Totale</th><th>Stato</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+  <div id="props"></div>
+  <section>
+    <h2>Sincronizzazione calendari</h2>
+    <p class="mut">Import automatico dei feed iCal ogni 15 minuti. Incolla questi URL di export nelle impostazioni calendario di Airbnb (“Importa calendario”) e Booking.com Extranet (“Sincronizza calendari”).</p>
+    <div id="links"></div>
+    <div class="row"><button id="sync">Sincronizza ora</button><span id="syncres" class="mut"></span></div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const eur = (c) => c == null ? "" : (c / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+const toCents = (v) => v === "" || v == null ? null : Math.round(parseFloat(String(v).replace(",", ".")) * 100);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const toast = (m) => { const t = document.getElementById("toast"); t.textContent = m; t.style.display = "block"; setTimeout(() => t.style.display = "none", 2500); };
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast("Errore: " + (d.error || r.status)); throw new Error(d.error); }
+  return d;
+}
+
+function blockRanges(blocks, pid) {
+  const out = [];
+  for (const b of blocks.filter((x) => x.property_id === pid)) {
+    const last = out[out.length - 1];
+    const next = last && new Date(Date.parse(last.to + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+    if (last && last.source === b.source && next === b.night) last.to = b.night;
+    else out.push({ source: b.source, from: b.night, to: b.night });
+  }
+  return out;
+}
+
+async function load() {
+  const d = await api("/api/admin/overview");
+  document.getElementById("who").textContent = d.admin;
+  const names = Object.fromEntries(d.properties.map((p) => [p.id, p.name]));
+  document.querySelector("#bookings tbody").innerHTML = d.bookings.map((b) => `
+    <tr><td>${esc(names[b.property_id])}</td><td>${b.check_in} → ${b.check_out}</td>
+    <td>${esc(b.guest_name)}<br><span class="mut">${esc(b.guest_email)} ${esc(b.guest_phone)}</span>${b.notes ? `<br><span class="mut">“${esc(b.notes)}”</span>` : ""}</td>
+    <td>${b.adults}+${b.children}</td><td>${eur(b.total)}</td><td><span class="pill ${b.status}">${b.status}</span></td>
+    <td>${b.status === "paid" ? `<button class="sec" data-cancel="${b.id}">Annulla</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="mut">Nessuna prenotazione</td></tr>`;
+
+  document.getElementById("props").innerHTML = d.properties.map((p) => `
+    <section data-pid="${p.id}">
+      <h2>${esc(p.name)} <span class="mut">/${p.slug}</span></h2>
+      <form class="grid" data-propform>
+        <label>Nome<input name="name" value="${esc(p.name)}"></label>
+        <label>Ospiti max<input name="max_guests" type="number" value="${p.max_guests}"></label>
+        <label>Prezzo base €/notte (fuori periodi)<input name="base_price" data-eur value="${p.base_price / 100}"></label>
+        <label>Pulizia finale €<input name="cleaning_fee" data-eur value="${p.cleaning_fee / 100}"></label>
+        <label>Min notti default<input name="min_nights_default" type="number" value="${p.min_nights_default}"></label>
+        <label>Tassa soggiorno €/adulto/notte<input name="tourist_tax_per_night" data-eur value="${p.tourist_tax_per_night / 100}"></label>
+        <label>Tassa: max notti<input name="tourist_tax_max_nights" type="number" value="${p.tourist_tax_max_nights}"></label>
+        <label>CIN<input name="cin" value="${esc(p.cin)}"></label>
+        <label style="grid-column:1/-1">URL iCal Airbnb (export)<input name="ical_airbnb_url" value="${esc(p.ical_airbnb_url)}"></label>
+        <label style="grid-column:1/-1">URL iCal Booking.com (export)<input name="ical_booking_url" value="${esc(p.ical_booking_url)}"></label>
+        <div><button>Salva impostazioni</button></div>
+      </form>
+
+      <h3>Listino stagionale</h3>
+      <table><thead><tr><th>Periodo</th><th>Dal</th><th>Al</th><th>€/notte</th><th>€ ven/sab</th><th>Min notti</th><th></th></tr></thead><tbody>
+      ${p.rates.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.date_from}</td><td>${r.date_to}</td><td>${eur(r.nightly_price)}</td><td>${eur(r.weekend_price)}</td><td>${r.min_nights ?? ""}</td><td><button class="sec" data-delrate="${r.id}">Elimina</button></td></tr>`).join("")}
+      </tbody></table>
+      <form class="row" data-rateform>
+        <label>Etichetta<input name="label" placeholder="Alta stagione"></label>
+        <label>Dal<input name="date_from" type="date" required></label>
+        <label>Al (incluso)<input name="date_to" type="date" required></label>
+        <label>€/notte<input name="nightly_price" required size="6"></label>
+        <label>€ ven/sab<input name="weekend_price" size="6"></label>
+        <label>Min notti<input name="min_nights" type="number"></label>
+        <button>Aggiungi periodo</button>
+      </form>
+      <p class="mut">In caso di periodi sovrapposti vale quello che inizia più tardi (utile per eventi/festività).</p>
+
+      <h3>Date bloccate</h3>
+      <p class="mut">${blockRanges(d.blocks, p.id).map((r) => `<span class="pill">${r.source}: ${r.from}${r.to !== r.from ? " → " + r.to : ""}</span>`).join(" ") || "Nessuna"}</p>
+      <form class="row" data-blockform>
+        <label>Dal<input name="from" type="date" required></label>
+        <label>Al (check-out, escluso)<input name="to" type="date" required></label>
+        <button name="act" value="block">Blocca</button>
+        <button name="act" value="unblock" class="sec">Sblocca (solo manuali)</button>
+      </form>
+    </section>`).join("");
+
+  const links = await api("/api/admin/ical-links");
+  document.getElementById("links").innerHTML = links.map((l) => `
+    <h3>${esc(l.slug)}</h3>
+    <p class="mut">Da incollare su Airbnb:<br><code>${esc(l.forAirbnb)}</code></p>
+    <p class="mut">Da incollare su Booking.com:<br><code>${esc(l.forBooking)}</code></p>`).join("");
+}
+
+document.addEventListener("submit", async (e) => {
+  const f = e.target; e.preventDefault();
+  const pid = f.closest("[data-pid]")?.dataset.pid;
+  const fd = Object.fromEntries(new FormData(f));
+  if (f.matches("[data-propform]")) {
+    for (const el of f.querySelectorAll("[data-eur]")) fd[el.name] = toCents(el.value) ?? 0;
+    for (const k of ["max_guests", "min_nights_default", "tourist_tax_max_nights"]) fd[k] = Number(fd[k]);
+    await api(`/api/admin/properties/${pid}`, { method: "PUT", body: fd });
+  } else if (f.matches("[data-rateform]")) {
+    await api(`/api/admin/properties/${pid}/rates`, { method: "POST", body: {
+      label: fd.label, date_from: fd.date_from, date_to: fd.date_to,
+      nightly_price: toCents(fd.nightly_price), weekend_price: toCents(fd.weekend_price), min_nights: fd.min_nights ? Number(fd.min_nights) : null } });
+  } else if (f.matches("[data-blockform]")) {
+    await api(`/api/admin/properties/${pid}/blocks`, { method: "POST", body: { from: fd.from, to: fd.to, block: e.submitter?.value !== "unblock" } });
+  }
+  toast("Salvato"); load();
+});
+document.addEventListener("click", async (e) => {
+  const del = e.target.closest("[data-delrate]");
+  if (del && confirm("Eliminare il periodo?")) { await api(`/api/admin/rates/${del.dataset.delrate}`, { method: "DELETE" }); load(); }
+  const c = e.target.closest("[data-cancel]");
+  if (c && confirm("Annullare la prenotazione? Il rimborso va eseguito da Stripe.")) { await api(`/api/admin/bookings/${c.dataset.cancel}/cancel`, { method: "POST" }); load(); }
+});
+document.getElementById("sync").addEventListener("click", async () => {
+  const r = await api("/api/admin/sync", { method: "POST" });
+  document.getElementById("syncres").textContent = r.map((x) => `${x.slug}/${x.source}: ${x.error ?? x.nights + " notti"}`).join(" · ") || "Nessun URL iCal configurato";
+  load();
+});
+load();
+</script>
+</body>
+</html>

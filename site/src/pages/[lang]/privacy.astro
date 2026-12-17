@@ -1,0 +1,41 @@
+---
+import Legal from "../../components/Legal.astro";
+import { BRAND } from "../../config/brand";
+import { LANGS, altLang, type Lang } from "../../i18n/ui";
+export function getStaticPaths() { return LANGS.map((lang) => ({ params: { lang } })); }
+const lang = Astro.params.lang as Lang;
+const it = lang === "it";
+---
+<Legal lang={lang} title={it ? "Informativa privacy e cookie" : "Privacy & cookie notice"} altHref={`/${altLang(lang)}/privacy/`}>
+  {it ? (
+    <>
+      <h2>Titolare del trattamento</h2>
+      <p>{BRAND.company} – <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></p>
+      <h2>Dati trattati e finalità</h2>
+      <p>Nome, email, telefono, date di soggiorno e note, trattati per l'esecuzione del contratto di locazione turistica (art. 6.1.b GDPR) e per gli obblighi di legge, inclusa la comunicazione alla Questura e la tassa di soggiorno (art. 6.1.c). I dati di pagamento sono trattati esclusivamente da Stripe, Inc. in qualità di titolare autonomo.</p>
+      <h2>Fornitori</h2>
+      <p>Cloudflare (hosting e database, UE/USA con clausole contrattuali standard), Stripe (pagamenti), Resend (email transazionali).</p>
+      <h2>Conservazione</h2>
+      <p>I dati delle prenotazioni sono conservati per 10 anni ai fini fiscali; le prenotazioni non completate sono cancellate entro 12 mesi.</p>
+      <h2>Cookie</h2>
+      <p>Il sito non usa cookie di profilazione né strumenti di analisi di terze parti. Stripe può impostare cookie tecnici durante il pagamento. La mappa è fornita da OpenStreetMap.</p>
+      <h2>Diritti</h2>
+      <p>Puoi esercitare i diritti di cui agli artt. 15–22 GDPR scrivendo al titolare e proporre reclamo al Garante per la protezione dei dati personali.</p>
+    </>
+  ) : (
+    <>
+      <h2>Data controller</h2>
+      <p>{BRAND.company} – <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></p>
+      <h2>Data and purposes</h2>
+      <p>Name, email, phone, stay dates and notes, processed to perform the holiday rental contract (art. 6.1.b GDPR) and to comply with legal obligations, including police registration and tourist tax (art. 6.1.c). Payment data are processed solely by Stripe, Inc. as an independent controller.</p>
+      <h2>Processors</h2>
+      <p>Cloudflare (hosting and database, EU/US with standard contractual clauses), Stripe (payments), Resend (transactional email).</p>
+      <h2>Retention</h2>
+      <p>Booking data are kept for 10 years for tax purposes; incomplete bookings are deleted within 12 months.</p>
+      <h2>Cookies</h2>
+      <p>This site uses no profiling cookies or third-party analytics. Stripe may set technical cookies during payment. The map is provided by OpenStreetMap.</p>
+      <h2>Your rights</h2>
+      <p>You may exercise your rights under arts. 15–22 GDPR by contacting the controller and lodge a complaint with the Italian Data Protection Authority.</p>
+    </>
+  )}
+</Legal>

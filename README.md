@@ -1,0 +1,58 @@
+# Sito prenotazioni dirette – Villa Franca (Lago di Como) & Casa Tigullio (Santa Margherita Ligure)
+
+Un solo **Cloudflare Worker** (Hono) che serve il sito statico Astro (IT/EN) e le API di prezzo/disponibilità/checkout.
+
+| Componente | Tecnologia |
+|---|---|
+| Frontend | Astro statico, `site/` → `dist/` (Workers Static Assets) |
+| API | Hono su Workers, `src/worker/` |
+| Database | D1 (`migrations/`) |
+| Disponibilità | Import iCal Airbnb/Booking via Cron ogni 15 min + export iCal |
+| Pagamenti | Stripe Checkout + webhook firmato |
+| Email | Resend |
+| Admin | `/admin/` protetto da Cloudflare Access (JWT verificato anche nel Worker) |
+
+## Sviluppo locale
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars
+npm run db:migrate:local
+npm run dev          # build Astro + wrangler dev su http://localhost:8787
+npm test             # Vitest: pricing, iCal, firma Stripe
+```
+
+`DEV_ADMIN_BYPASS=1` in `.dev.vars` apre `/admin/` in locale senza Access. **Non impostarlo mai in produzione.**
+
+## Deploy
+
+```bash
+npx wrangler d1 create vacanze-db          # copia il database_id in wrangler.jsonc
+npm run db:migrate:remote
+npx wrangler secret put STRIPE_SECRET_KEY
+npx wrangler secret put STRIPE_WEBHOOK_SECRET
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put ICAL_EXPORT_TOKEN  # stringa lunga e casuale
+npm run deploy
+```
+
+Poi:
+1. **Variabili** in `wrangler.jsonc`: `SITE_URL`, `BRAND_NAME`, `HOST_NOTIFY_EMAIL`, `EMAIL_FROM`.
+2. **Stripe** → Developers → Webhooks: endpoint `https://<dominio>/api/stripe/webhook`, eventi `checkout.session.completed` e `checkout.session.expired`.
+3. **Cloudflare Access** (Zero Trust → Access → Applications): self-hosted app sui path `<dominio>/admin` e `<dominio>/api/admin`, policy con le email autorizzate. Copia team domain e AUD tag in `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`.
+4. **Admin** `/admin/`: inserire listino stagionale, pulizie, tassa di soggiorno, CIN e URL iCal di export di Airbnb e Booking; copiare gli URL di export del sito nei rispettivi calendari importati delle OTA.
+5. **Dominio (register.it)**: aggiungere il dominio su Cloudflare, sostituire i nameserver nel pannello register.it con quelli assegnati da Cloudflare, poi Workers → Settings → Domains & Routes → Custom Domain (apex + www).
+
+## Contenuti
+
+- Testi e servizi: `site/src/data/properties.ts`
+- Foto: `site/public/img/<slug>/…` e array `photos` (finché vuoto vengono mostrati pannelli segnaposto)
+- Brand e contatti: `site/src/config/brand.ts`
+- Pagine legali: `site/src/pages/it/termini.astro`, `site/src/pages/[lang]/privacy.astro` (bozze da validare)
+
+## Note operative
+
+- Prezzi in centesimi di euro nel DB. Con periodi sovrapposti vale quello che inizia più tardi.
+- Il checkout crea un **hold** di 35 min con `INSERT … WHERE NOT EXISTS` atomico (niente doppie prenotazioni concorrenti); il webhook Stripe lo porta a `paid`.
+- Se un feed iCal non risponde, i blocchi precedenti restano attivi (fail-safe).
+- Rischio residuo: Airbnb/Booking rileggono i calendari importati ogni 1–3 h. Per volumi alti valutare un channel manager con API.

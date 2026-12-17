@@ -1,0 +1,272 @@
+---
+import type { Property } from "../data/properties";
+import { ui, type Lang } from "../i18n/ui";
+interface Props { p: Property; lang: Lang }
+const { p, lang } = Astro.props;
+const t = ui[lang];
+const strings = {
+  months: t.months, weekdays: t.weekdays, selectDates: t.selectDates, selectCheckout: t.selectCheckout,
+  nights: t.nights, night: t.night, accommodation: t.accommodation, cleaning: t.cleaning,
+  touristTax: t.touristTax, total: t.total, errors: t.errors, loading: t.loading, cancelledMsg: t.cancelledMsg,
+  unavailable: t.unavailable,
+};
+---
+<section class="book section" id="prenota" data-slug={p.slug} data-lang={lang} data-max={p.guests} data-i18n={JSON.stringify(strings)}>
+  <div class="wrap">
+    <div class="bhead">
+      <h2>{t.availability}</h2>
+      <p class="hint" data-hint>{t.selectDates}</p>
+    </div>
+    <p class="notice" data-notice hidden></p>
+    <div class="bgrid">
+      <div class="cal-wrap">
+        <div class="cal-nav">
+          <button type="button" class="nav" data-prev aria-label="‹">‹</button>
+          <button type="button" class="nav" data-next aria-label="›">›</button>
+        </div>
+        <div class="cal" data-cal aria-live="polite"><p class="loading">{t.loading}</p></div>
+        <button type="button" class="link" data-clear hidden>{t.clear}</button>
+      </div>
+
+      <form class="panel" data-form novalidate>
+        <div class="dates">
+          <div><span class="eyebrow">{t.checkin}</span><output data-in>—</output></div>
+          <div><span class="eyebrow">{t.checkout}</span><output data-out>—</output></div>
+        </div>
+        <div class="guests">
+          <label>{t.adults}
+            <select name="adults">{Array.from({ length: p.guests }, (_, i) => <option value={i + 1} selected={i === 1}>{i + 1}</option>)}</select>
+          </label>
+          <label>{t.children}
+            <select name="children">{Array.from({ length: p.guests }, (_, i) => <option value={i}>{i}</option>)}</select>
+          </label>
+        </div>
+
+        <div class="quote" data-quote hidden></div>
+        <p class="err" data-err role="alert" hidden></p>
+
+        <fieldset data-contact hidden>
+          <label>{t.name}<input name="name" autocomplete="name" required maxlength="120" /></label>
+          <label>{t.email}<input name="email" type="email" autocomplete="email" required maxlength="200" /></label>
+          <label>{t.phone}<input name="phone" type="tel" autocomplete="tel" maxlength="40" /></label>
+          <label>{t.notes}<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+          <label class="check"><input type="checkbox" name="acceptTerms" required /> <span set:html={t.acceptTerms} /></label>
+          <button class="btn pay" type="submit">{t.payNow}</button>
+          <p class="secure">🔒 Stripe · Visa · Mastercard · Amex · Apple Pay · Google Pay</p>
+        </fieldset>
+      </form>
+    </div>
+  </div>
+</section>
+
+<style>
+  .book { background: var(--paper-2); scroll-margin-top: 64px; }
+  .bhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+  .bhead h2 { margin: 0; }
+  .hint { color: var(--ink-2); margin: 0; }
+  .notice { background: #fff4e5; border-left: 3px solid var(--sun); padding: 0.8rem 1rem; }
+  .bgrid { display: grid; grid-template-columns: 1fr 360px; gap: 2rem; align-items: start; }
+  @media (max-width: 960px) { .bgrid { grid-template-columns: 1fr; } }
+
+  .cal-wrap { position: relative; }
+  .cal-nav { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; pointer-events: none; }
+  .nav {
+    pointer-events: auto; width: 2.2rem; height: 2.2rem; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--paper); cursor: pointer; font-size: 1.2rem; line-height: 1;
+  }
+  .nav:disabled { opacity: 0.3; cursor: default; }
+  .cal { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; min-height: 360px; }
+  @media (max-width: 640px) { .cal { grid-template-columns: 1fr; } .cal :global(.month:nth-child(2)) { display: none; } }
+  .cal :global(.month h3) { text-align: center; font-size: 1.15rem; margin: 0.4rem 0 1rem; }
+  .cal :global(.days) { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal :global(.wd) { text-align: center; font-size: 0.72rem; color: var(--ink-2); padding-bottom: 0.4rem; }
+  .cal :global(.d) {
+    aspect-ratio: 1 / 1.05; border: 0; background: var(--paper); border-radius: 3px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font: 500 0.92rem/1 var(--sans); color: var(--ink); padding: 0;
+  }
+  .cal :global(.d small) { font-size: 0.64rem; color: var(--ink-2); font-weight: 500; }
+  .cal :global(.d:hover:not(:disabled)) { outline: 1px solid var(--accent); }
+  .cal :global(.d:disabled) { cursor: default; background: transparent; color: #b5ada0; text-decoration: line-through; }
+  .cal :global(.d:disabled small) { visibility: hidden; }
+  .cal :global(.d.co-only) { text-decoration: none; color: var(--ink-2); background: transparent; }
+  .cal :global(.d.in-range) { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
+  .cal :global(.d.sel) { background: var(--accent); color: #fff; }
+  .cal :global(.d.sel small) { color: rgba(255,255,255,0.85); }
+  .cal :global(.pad) { visibility: hidden; }
+  .link { background: none; border: 0; padding: 0; margin-top: 1rem; color: var(--ink-2); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.9rem; }
+  .loading { grid-column: 1 / -1; color: var(--ink-2); }
+
+  .panel { background: var(--paper); border-radius: var(--radius); padding: 1.5rem; display: grid; gap: 1.2rem; position: sticky; top: 84px; }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--radius); }
+  .dates > div { padding: 0.7rem 0.9rem; display: grid; gap: 0.3rem; }
+  .dates > div + div { border-left: 1px solid var(--line); }
+  output { font-weight: 600; }
+  .guests { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+  label { display: grid; gap: 0.35rem; font-size: 0.85rem; color: var(--ink-2); }
+  select, input, textarea {
+    font: inherit; font-size: 1rem; color: var(--ink); padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line); border-radius: var(--radius); background: #fff; width: 100%;
+  }
+  fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.8rem; }
+  .check { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.82rem; }
+  .check input { width: auto; margin-top: 0.2rem; }
+  .pay { width: 100%; margin-top: 0.4rem; }
+  .secure { font-size: 0.75rem; color: var(--ink-2); text-align: center; margin: 0; }
+  .quote :global(table) { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  .quote :global(td) { padding: 0.35rem 0; }
+  .quote :global(td:last-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .quote :global(tr.tot td) { border-top: 1px solid var(--ink); padding-top: 0.7rem; font-weight: 700; font-size: 1.1rem; }
+  .err { color: #a3361b; margin: 0; font-size: 0.92rem; }
+</style>
+
+<script>
+  type Cal = { from: string; to: string; occupied: string[]; prices: Record<string, number>; maxGuests: number };
+  type Quote = { nights: number; accommodation: number; cleaning: number; touristTax: number; total: number };
+
+  const root = document.querySelector<HTMLElement>("[data-slug]")!;
+  const slug = root.dataset.slug!;
+  const lang = root.dataset.lang as "it" | "en";
+  const s = JSON.parse(root.dataset.i18n!);
+  const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as T;
+  const calEl = $("[data-cal]");
+  const form = $<HTMLFormElement>("[data-form]");
+  const eur = (c: number) =>
+    new Intl.NumberFormat(lang === "en" ? "en-GB" : "it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const addDays = (x: string, n: number) => { const d = new Date(x + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+  const fmt = (x: string) => new Date(x + "T00:00:00Z").toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+  let cal: Cal | null = null;
+  let occupied = new Set<string>();
+  let checkIn: string | null = null;
+  let checkOut: string | null = null;
+  let offset = 0; // mesi rispetto al mese corrente
+
+  if (new URLSearchParams(location.search).has("cancelled")) {
+    const n = $("[data-notice]"); n.textContent = s.cancelledMsg; n.hidden = false;
+  }
+
+  function errMsg(code: string, detail?: { minNights?: number; maxGuests?: number }) {
+    const m: string = s.errors[code] ?? s.errors.GENERIC;
+    return m.replace("{n}", String(detail?.minNights ?? detail?.maxGuests ?? ""));
+  }
+
+  /** Check-out valido: tutte le notti [checkIn, d) libere. */
+  function validCheckout(d: string) {
+    if (!checkIn || d <= checkIn) return false;
+    for (let x = checkIn; x < d; x = addDays(x, 1)) if (occupied.has(x)) return false;
+    return true;
+  }
+
+  function render() {
+    if (!cal) return;
+    const now = new Date();
+    const months = [0, 1].map((k) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset + k, 1)));
+    calEl.innerHTML = months.map((m) => {
+      const y = m.getUTCFullYear(), mo = m.getUTCMonth();
+      const first = (m.getUTCDay() + 6) % 7; // lunedì = 0
+      const days = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+      let cells = s.weekdays.map((w: string) => `<span class="wd">${w}</span>`).join("");
+      for (let i = 0; i < first; i++) cells += `<span class="pad"></span>`;
+      for (let day = 1; day <= days; day++) {
+        const d = iso(new Date(Date.UTC(y, mo, day)));
+        const inWindow = d >= cal!.from && d < cal!.to;
+        const free = inWindow && !occupied.has(d);
+        let enabled: boolean, cls = "d";
+        if (checkIn && !checkOut) {
+          enabled = free || validCheckout(d);
+          if (!free && validCheckout(d)) cls += " co-only";
+        } else enabled = free;
+        if (d === checkIn || d === checkOut) cls += " sel";
+        else if (checkIn && checkOut && d > checkIn && d < checkOut) cls += " in-range";
+        const price = free ? `<small>${eur(cal!.prices[d]).replace(/\s/g, "")}</small>` : "";
+        const label = `${fmt(d)}${free ? ", " + eur(cal!.prices[d]) : ", " + s.unavailable}`;
+        cells += `<button type="button" class="${cls}" data-d="${d}" ${enabled ? "" : "disabled"} aria-label="${label}" aria-pressed="${d === checkIn || d === checkOut}">${day}${price}</button>`;
+      }
+      return `<div class="month"><h3>${s.months[mo]} ${y}</h3><div class="days">${cells}</div></div>`;
+    }).join("");
+    $<HTMLButtonElement>("[data-prev]").disabled = offset <= 0;
+    $<HTMLButtonElement>("[data-next]").disabled = offset >= 11;
+    $("[data-in]").textContent = checkIn ? fmt(checkIn) : "—";
+    $("[data-out]").textContent = checkOut ? fmt(checkOut) : "—";
+    $("[data-hint]").textContent = checkIn && !checkOut ? s.selectCheckout : s.selectDates;
+    $("[data-clear]").hidden = !checkIn;
+  }
+
+  calEl.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-d]");
+    if (!b || b.disabled) return;
+    const d = b.dataset.d!;
+    if (!checkIn || checkOut) { checkIn = d; checkOut = null; }
+    else if (d === checkIn) { checkIn = null; }
+    else if (validCheckout(d)) { checkOut = d; }
+    else { checkIn = d; }
+    render();
+    updateQuote();
+  });
+  $("[data-prev]").addEventListener("click", () => { offset = Math.max(0, offset - 1); render(); });
+  $("[data-next]").addEventListener("click", () => { offset = Math.min(11, offset + 1); render(); });
+  $("[data-clear]").addEventListener("click", () => { checkIn = checkOut = null; render(); updateQuote(); });
+  form.adults.addEventListener("change", updateQuote);
+  form.children.addEventListener("change", updateQuote);
+
+  function guests() { return { adults: Number(form.adults.value), children: Number(form.children.value) }; }
+
+  function showErr(msg: string | null) { const e = $("[data-err]"); e.textContent = msg ?? ""; e.hidden = !msg; }
+
+  let quoteSeq = 0;
+  async function updateQuote() {
+    const q = $("[data-quote]"), contact = $("[data-contact]");
+    showErr(null);
+    if (!checkIn || !checkOut) { q.hidden = true; contact.hidden = true; return; }
+    const seq = ++quoteSeq;
+    q.hidden = false; q.innerHTML = `<p>${s.loading}</p>`;
+    const res = await fetch("/api/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, checkIn, checkOut, ...guests() }) });
+    const data = await res.json().catch(() => ({}));
+    if (seq !== quoteSeq) return;
+    if (!res.ok) { q.hidden = true; contact.hidden = true; showErr(errMsg(data.error, data.detail)); return; }
+    const qt: Quote = data.quote;
+    q.innerHTML = `<table>
+      <tr><td>${s.accommodation} · ${qt.nights} ${qt.nights === 1 ? s.night : s.nights}</td><td>${eur(qt.accommodation)}</td></tr>
+      ${qt.cleaning ? `<tr><td>${s.cleaning}</td><td>${eur(qt.cleaning)}</td></tr>` : ""}
+      ${qt.touristTax ? `<tr><td>${s.touristTax}</td><td>${eur(qt.touristTax)}</td></tr>` : ""}
+      <tr class="tot"><td>${s.total}</td><td>${eur(qt.total)}</td></tr></table>`;
+    contact.hidden = false;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!checkIn || !checkOut) return;
+    const fd = new FormData(form);
+    if (!fd.get("acceptTerms")) { showErr(s.errors.TERMS_REQUIRED); return; }
+    const btn = form.querySelector<HTMLButtonElement>(".pay")!;
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug, checkIn, checkOut, ...guests(), lang,
+          name: fd.get("name"), email: fd.get("email"), phone: fd.get("phone"), notes: fd.get("notes"),
+          acceptTerms: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) { location.href = data.url; return; }
+      showErr(errMsg(data.error, data.detail));
+      if (data.error === "NOT_AVAILABLE") await load();
+    } catch { showErr(s.errors.GENERIC); }
+    btn.disabled = false;
+  });
+
+  async function load() {
+    const res = await fetch(`/api/properties/${slug}/calendar`);
+    if (!res.ok) { calEl.innerHTML = `<p class="loading">${s.errors.GENERIC}</p>`; return; }
+    cal = await res.json();
+    occupied = new Set(cal!.occupied);
+    if (checkIn && occupied.has(checkIn)) checkIn = checkOut = null;
+    render();
+  }
+  load();
+</script>

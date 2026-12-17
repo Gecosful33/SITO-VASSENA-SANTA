@@ -1,0 +1,121 @@
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/fraunces/opsz-italic.css";
+@import "@fontsource-variable/inter-tight/index.css";
+
+:root {
+  --paper: #f6f2ea;
+  --paper-2: #ede7db;
+  --ink: #1d2422;
+  --ink-2: #4b5552;
+  --line: #d8d0c1;
+  --lake: #2f5d50;
+  --sea: #1f4e79;
+  --sun: #c8742c;
+  --accent: var(--lake);
+  --radius: 4px;
+  --serif: "Fraunces Variable", Georgia, serif;
+  --sans: "Inter Tight Variable", system-ui, sans-serif;
+  --wrap: min(1180px, 100% - 2.5rem);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] { display: none !important; }
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+a:hover { color: var(--accent); }
+
+h1, h2, h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  margin: 0 0 0.5em;
+}
+h1 { font-size: clamp(2.6rem, 6.2vw, 5.4rem); }
+h2 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); }
+h3 { font-size: 1.35rem; }
+em { font-style: italic; }
+
+.wrap { width: var(--wrap); margin-inline: auto; }
+
+.eyebrow {
+  font: 600 0.74rem/1 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.95em 1.6em;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 0.95rem/1 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); }
+.btn.ghost:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+:focus-visible { outline: 2px solid var(--sun); outline-offset: 3px; }
+
+.section { padding-block: clamp(4rem, 9vw, 8rem); }
+.rule { border: 0; border-top: 1px solid var(--line); margin: 0; }
+
+.prose p { max-width: 62ch; color: var(--ink-2); }
+.prose p:first-child { color: var(--ink); font-size: 1.15rem; }
+
+/* Pannello foto segnaposto finché non vengono caricate le foto reali */
+.ph {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, var(--accent) 55%, white) 0%, transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #000) 0%, var(--accent) 100%);
+}
+.ph::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 38%;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 9px);
+  mask: linear-gradient(transparent, #000 60%);
+}
+.ph span {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.9rem;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.85);
+  font: 600 0.7rem/1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

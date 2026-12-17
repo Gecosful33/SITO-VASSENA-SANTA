@@ -1,0 +1,123 @@
+---
+import Base from "../../layouts/Base.astro";
+import Photo from "../../components/Photo.astro";
+import { BRAND } from "../../config/brand";
+import { properties } from "../../data/properties";
+import { LANGS, ui, altLang, type Lang } from "../../i18n/ui";
+
+export function getStaticPaths() {
+  return LANGS.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+const t = ui[lang];
+const [lake, sea] = properties;
+---
+<Base lang={lang} title={`${BRAND.name} — ${BRAND.tagline[lang]}`} altHref={`/${altLang(lang)}/`}>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">{lang === "it" ? "Case vacanza · Prenotazione diretta" : "Holiday homes · Direct booking"}</p>
+      <h1>
+        {lang === "it" ? <>Acqua <em>dolce</em>,<br />acqua <em>salata</em>.</> : <>Fresh <em>water</em>,<br />salt <em>water</em>.</>}
+      </h1>
+      <p class="lede">
+        {lang === "it"
+          ? "Una villa sul Lago di Como e un appartamento sul Golfo del Tigullio. Prezzi aggiornati, calendario sincronizzato, pagamento sicuro: senza commissioni dei portali."
+          : "A villa on Lake Como and an apartment on the Gulf of Tigullio. Live prices, synced calendar, secure payment: no booking-portal fees."}
+      </p>
+    </div>
+    <div class="split wrap">
+      {[lake, sea].map((p, i) => (
+        <a class="pane" href={`/${lang}/${p.slug}/`} style={`--accent:${p.accent}`}>
+          <Photo p={p} i={0} lang={lang} eager />
+          <div class="pane-cap">
+            <span class="eyebrow">{p.water[lang]} · {i === 0 ? "Como" : "Liguria"}</span>
+            <span class="pane-name">{p.name}</span>
+            <span class="pane-from">{t.fromPerNight} €{p.fromPrice} {t.perNight}</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  {properties.map((p, i) => (
+    <section class={`home section ${i % 2 ? "flip" : ""}`} style={`--accent:${p.accent}`} id={p.slug}>
+      <div class="wrap grid">
+        <div class="media">
+          <Photo p={p} i={1} lang={lang} class="m1" />
+          <Photo p={p} i={2} lang={lang} class="m2" />
+        </div>
+        <div class="copy">
+          <p class="eyebrow">{String(i + 1).padStart(2, "0")} — {p.place[lang]}</p>
+          <h2>{p.name}</h2>
+          <p class="intro">{p.intro[lang]}</p>
+          <ul class="facts">
+            <li><b>{p.guests}</b> {t.guests}</li>
+            <li><b>{p.bedrooms}</b> {t.bedrooms}</li>
+            <li><b>{p.bathrooms}</b> {t.bathrooms}</li>
+            {p.rating && <li><b>★ {p.rating.value.toLocaleString(lang)}</b> · {p.rating.count} {t.reviews}</li>}
+          </ul>
+          <ul class="hl">{p.highlights[lang].map((h) => <li>{h}</li>)}</ul>
+          <div class="cta">
+            <a class="btn" href={`/${lang}/${p.slug}/#prenota`}>{t.bookDirect}</a>
+            <a class="btn ghost" href={`/${lang}/${p.slug}/`}>{t.discover}</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  ))}
+
+  <section class="why section">
+    <div class="wrap">
+      <h2>{t.whyTitle}</h2>
+      <ol>
+        {t.why.map(([h, d], i) => (
+          <li><span class="n">{i + 1}</span><h3>{h}</h3><p>{d}</p></li>
+        ))}
+      </ol>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero { padding-top: clamp(3rem, 7vw, 6rem); }
+  .lede { max-width: 52ch; font-size: 1.15rem; color: var(--ink-2); margin: 1.5rem 0 3rem; }
+  h1 em { color: var(--lake); }
+  h1 em:last-of-type { color: var(--sea); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 720px) { .split { grid-template-columns: 1fr; } }
+  .pane { position: relative; display: block; aspect-ratio: 4 / 5; text-decoration: none; overflow: hidden; border-radius: var(--radius); }
+  .pane :global(.photo) { transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .pane:hover :global(.photo) { transform: scale(1.03); }
+  .pane-cap {
+    position: absolute; inset: auto 0 0; padding: 1.6rem;
+    display: grid; gap: 0.35rem; color: #fff;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.45));
+  }
+  .pane-cap .eyebrow { color: rgba(255, 255, 255, 0.8); }
+  .pane-name { font: 400 clamp(2rem, 4vw, 3rem)/1 var(--serif); }
+  .pane-from { font-size: 0.95rem; opacity: 0.9; }
+  .pane:hover { color: #fff; }
+  .pane :global(.ph span) { display: none; }
+
+  .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(2rem, 6vw, 6rem); align-items: center; }
+  .flip .media { order: 2; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .flip .media { order: 0; } }
+  .media { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; align-items: end; }
+  .media :global(.m1) { aspect-ratio: 3 / 4; }
+  .media :global(.m2) { aspect-ratio: 3 / 4; transform: translateY(18%); }
+  .copy h2 { font-size: clamp(2.4rem, 5vw, 4rem); margin-top: 0.6rem; color: var(--accent); }
+  .intro { font-size: 1.2rem; max-width: 40ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; list-style: none; padding: 1rem 0; margin: 1rem 0; border-block: 1px solid var(--line); }
+  .facts b { font-weight: 600; }
+  .hl { list-style: none; padding: 0; columns: 2; color: var(--ink-2); }
+  .hl li::before { content: "— "; color: var(--accent); }
+  .cta { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 2rem; }
+
+  .why { background: var(--paper-2); }
+  .why ol { list-style: none; padding: 0; margin: 3rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
+  @media (max-width: 800px) { .why ol { grid-template-columns: 1fr; } }
+  .why li { border-top: 1px solid var(--ink); padding-top: 1.2rem; }
+  .n { font: 400 2.4rem/1 var(--serif); color: var(--sun); }
+  .why h3 { margin: 0.8rem 0 0.4rem; }
+  .why p { color: var(--ink-2); margin: 0; }
+</style>

@@ -1,0 +1,112 @@
+---
+import "../styles/global.css";
+import { BRAND } from "../config/brand";
+import { ui, altLang, termsPath, type Lang } from "../i18n/ui";
+import { properties } from "../data/properties";
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description?: string;
+  altHref: string; // URL della stessa pagina nell'altra lingua
+  accent?: string;
+}
+const { lang, title, description = BRAND.tagline[lang], altHref, accent } = Astro.props;
+const t = ui[lang];
+const other = altLang(lang);
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="alternate" hreflang={other} href={altHref} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#f6f2ea" />
+  </head>
+  <body style={accent ? `--accent:${accent}` : undefined}>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="logo" href={`/${lang}/`} aria-label={BRAND.name}>
+          <span class="mark" aria-hidden="true"><i></i><i></i></span>
+          {BRAND.name}
+        </a>
+        <nav aria-label="Main">
+          {properties.map((p) => <a href={`/${lang}/${p.slug}/`}>{p.name}</a>)}
+          <a class="lang" href={altHref} hreflang={other} lang={other}>{other.toUpperCase()}</a>
+        </nav>
+      </div>
+    </header>
+    <main><slot /></main>
+    <footer class="foot">
+      <div class="wrap cols">
+        <div>
+          <p class="logo"><span class="mark" aria-hidden="true"><i></i><i></i></span>{BRAND.name}</p>
+          <p class="muted">{BRAND.tagline[lang]}</p>
+        </div>
+        <div>
+          <p class="eyebrow">{t.navContact}</p>
+          <p><a href={`mailto:${BRAND.email}`}>{BRAND.email}</a><br /><a href={`tel:${BRAND.phone.replace(/\s/g, "")}`}>{BRAND.phone}</a></p>
+        </div>
+        <div>
+          <p class="eyebrow">{t.navHomes}</p>
+          <p>{properties.map((p) => <><a href={`/${lang}/${p.slug}/`}>{p.name}</a><br /></>)}</p>
+        </div>
+        <div>
+          <p class="eyebrow">Info</p>
+          <p><a href={`/${lang}/privacy/`}>{t.privacy}</a><br /><a href={termsPath(lang)}>{t.terms}</a></p>
+        </div>
+      </div>
+      <div class="wrap legal">© {new Date().getFullYear()} {BRAND.company}</div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 1rem; }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font: 500 1.15rem/1 var(--serif);
+    text-decoration: none;
+    margin: 0;
+  }
+  .mark { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; transform: rotate(-20deg); }
+  .mark i { flex: 1; }
+  .mark i:first-child { background: var(--lake); }
+  .mark i:last-child { background: var(--sea); }
+  nav { display: flex; gap: clamp(0.8rem, 2.5vw, 2rem); align-items: center; font-size: 0.92rem; }
+  nav a { text-decoration: none; }
+  .lang {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.3em 0.7em;
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+  @media (max-width: 640px) {
+    nav a:not(.lang) { display: none; }
+  }
+  .foot { background: var(--ink); color: #d9d4c9; padding: 4rem 0 2rem; margin-top: 0; }
+  .foot a { color: #f6f2ea; text-decoration: none; }
+  .foot a:hover { color: var(--sun); }
+  .foot .eyebrow { color: #9aa39f; }
+  .foot .logo { color: #f6f2ea; margin-bottom: 0.8rem; }
+  .cols { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 2rem; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr 1fr; } }
+  .muted { color: #9aa39f; max-width: 30ch; }
+  .legal { border-top: 1px solid #36403d; margin-top: 2.5rem; padding-top: 1.2rem; font-size: 0.8rem; color: #8b938f; }
+</style>

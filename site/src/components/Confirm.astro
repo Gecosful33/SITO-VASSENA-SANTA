@@ -1,0 +1,48 @@
+---
+import Base from "../layouts/Base.astro";
+import { BRAND } from "../config/brand";
+import { ui, altLang, confirmPath, type Lang } from "../i18n/ui";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFailed, code: t.bookingCode, guests: t.guests, total: t.total };
+---
+<Base lang={lang} title={`${t.confirmTitle} — ${BRAND.name}`} altHref={confirmPath(altLang(lang))}>
+  <section class="section wrap confirm" data-lang={lang} data-i18n={JSON.stringify(s)}>
+    <p class="eyebrow">{BRAND.name}</p>
+    <h1>{t.confirmTitle}</h1>
+    <p class="msg" data-msg aria-live="polite">{t.confirmPending}</p>
+    <dl data-details hidden></dl>
+    <a class="btn ghost" href={`/${lang}/`}>{t.backHome}</a>
+  </section>
+</Base>
+<style>
+  .confirm { max-width: 720px; }
+  .msg { font-size: 1.25rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 2rem; margin: 2rem 0; padding: 1.5rem 0; border-block: 1px solid var(--line); }
+  dl :global(dt) { color: var(--ink-2); }
+  dl :global(dd) { margin: 0; font-weight: 600; }
+</style>
+<script>
+  const root = document.querySelector<HTMLElement>("[data-i18n]")!;
+  const s = JSON.parse(root.dataset.i18n!);
+  const lang = root.dataset.lang!;
+  const id = new URLSearchParams(location.search).get("id");
+  const msg = root.querySelector("[data-msg]")!;
+  const dl = root.querySelector<HTMLElement>("[data-details]")!;
+  const eur = (c: number) => new Intl.NumberFormat(lang === "en" ? "en-GB" : "it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+  let tries = 0;
+  async function poll() {
+    if (!id) { msg.textContent = s.failed; return; }
+    const r = await fetch(`/api/bookings/${encodeURIComponent(id)}`);
+    if (!r.ok) { msg.textContent = s.failed; return; }
+    const b = await r.json();
+    dl.hidden = false;
+    dl.innerHTML = [["", b.property], [s.code, b.id.slice(0, 8).toUpperCase()], ["Check-in", b.checkIn], ["Check-out", b.checkOut], [s.guests, b.guests], [s.total, eur(b.total)]]
+      .map(([k, v]) => `<dt>${k}</dt><dd>${String(v).replace(/</g, "&lt;")}</dd>`).join("");
+    if (b.status === "paid") msg.textContent = s.paid;
+    else if (b.status === "hold" && tries++ < 20) setTimeout(poll, 2000); // attesa webhook Stripe
+    else msg.textContent = s.failed;
+  }
+  poll();
+</script>

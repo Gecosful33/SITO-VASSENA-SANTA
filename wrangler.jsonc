@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "case-vacanza",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Il Worker gestisce API, export iCal e admin (auth); il resto è servito come statico.
+    "run_worker_first": ["/api/*", "/ical/*", "/admin", "/admin/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vacanze-db",
+      "database_id": "REPLACE_WITH_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "SITE_URL": "http://localhost:8787",
+    "BRAND_NAME": "Lario & Tigullio Homes",
+    "HOST_NOTIFY_EMAIL": "prenotazioni@example.it",
+    "EMAIL_FROM": "Lario & Tigullio Homes <prenotazioni@example.it>",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+  // Secrets (wrangler secret put …): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY, ICAL_EXPORT_TOKEN
+}

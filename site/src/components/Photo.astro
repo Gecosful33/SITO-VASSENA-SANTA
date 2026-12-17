@@ -1,0 +1,17 @@
+---
+import type { Property } from "../data/properties";
+import { ui, type Lang } from "../i18n/ui";
+interface Props { p: Property; i: number; lang: Lang; class?: string; eager?: boolean }
+const { p, i, lang, class: cls = "", eager = false } = Astro.props;
+const photo = p.photos[i];
+---
+{photo ? (
+  <img class={`photo ${cls}`} src={photo.src} alt={photo.alt[lang]} loading={eager ? "eager" : "lazy"} decoding="async" />
+) : (
+  <div class={`photo ph ${cls}`} style={`--accent:${p.accent}`} role="img" aria-label={`${p.name} – ${ui[lang].photosSoon}`}>
+    <span>{p.water[lang]} · {ui[lang].photosSoon}</span>
+  </div>
+)}
+<style>
+  .photo { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); }
+</style>

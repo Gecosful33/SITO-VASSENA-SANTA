@@ -1,0 +1,21 @@
+---
+import Base from "../layouts/Base.astro";
+import { BRAND } from "../config/brand";
+import type { Lang } from "../i18n/ui";
+interface Props { lang: Lang; title: string; altHref: string }
+const { lang, title, altHref } = Astro.props;
+---
+<Base lang={lang} title={`${title} — ${BRAND.name}`} altHref={altHref}>
+  <article class="section wrap legal">
+    <h1>{title}</h1>
+    <p class="draft">{lang === "it" ? "Bozza da validare con il consulente legale prima della messa online." : "Draft to be reviewed by legal counsel before going live."}</p>
+    <slot />
+  </article>
+</Base>
+<style>
+  .legal { max-width: 760px; }
+  .legal h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
+  .legal :global(h2) { font-size: 1.5rem; margin-top: 2.5rem; }
+  .legal :global(p), .legal :global(li) { color: var(--ink-2); }
+  .draft { background: #fff4e5; border-left: 3px solid var(--sun); padding: 0.7rem 1rem; color: var(--ink) !important; }
+</style>

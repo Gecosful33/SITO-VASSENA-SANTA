@@ -1,0 +1,127 @@
+---
+import Base from "../../layouts/Base.astro";
+import Photo from "../../components/Photo.astro";
+import BookingWidget from "../../components/BookingWidget.astro";
+import { BRAND } from "../../config/brand";
+import { properties, type Property } from "../../data/properties";
+import { LANGS, ui, altLang, type Lang } from "../../i18n/ui";
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) => properties.map((p) => ({ params: { lang, slug: p.slug }, props: { p } })));
+}
+const lang = Astro.params.lang as Lang;
+const { p } = Astro.props as { p: Property };
+const t = ui[lang];
+const d = 0.012;
+const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p.map.lat + d}`;
+---
+<Base
+  lang={lang}
+  title={`${p.name} · ${p.place[lang]} — ${BRAND.name}`}
+  description={p.intro[lang]}
+  altHref={`/${altLang(lang)}/${p.slug}/`}
+  accent={p.accent}
+>
+  <section class="head wrap">
+    <p class="eyebrow">{p.place[lang]}</p>
+    <h1>{p.name}</h1>
+    <ul class="facts">
+      <li><b>{p.guests}</b> {t.guests}</li>
+      <li><b>{p.bedrooms}</b> {t.bedrooms}</li>
+      <li><b>{p.beds}</b> {t.beds}</li>
+      <li><b>{p.bathrooms}</b> {t.bathrooms}</li>
+      {p.sizeSqm && <li><b>{p.sizeSqm}</b> m²</li>}
+      {p.rating && <li><b>★ {p.rating.value.toLocaleString(lang)}</b> · {p.rating.count} {t.reviews}</li>}
+    </ul>
+  </section>
+
+  <section class="gallery wrap" aria-label="Gallery">
+    <Photo p={p} i={0} lang={lang} class="g0" eager />
+    <Photo p={p} i={1} lang={lang} class="g1" />
+    <Photo p={p} i={2} lang={lang} class="g2" />
+    <Photo p={p} i={3} lang={lang} class="g3" />
+  </section>
+
+  <section class="section wrap body">
+    <div class="prose">
+      {p.body[lang].map((para) => <p>{para}</p>)}
+    </div>
+    <aside class="side">
+      <dl>
+        <div><dt>{t.checkin}</dt><dd>{p.checkin}</dd></div>
+        <div><dt>{t.checkout}</dt><dd>{lang === "it" ? "entro le" : "by"} {p.checkout}</dd></div>
+        {p.cin && <div><dt>{t.cin}</dt><dd>{p.cin}</dd></div>}
+      </dl>
+      <a class="btn" href="#prenota">{t.bookDirect}</a>
+    </aside>
+  </section>
+
+  <hr class="rule wrap" />
+
+  <section class="section wrap two">
+    <div>
+      <h2>{t.amenities}</h2>
+      <ul class="list">{p.amenities[lang].map((a) => <li>{a}</li>)}</ul>
+    </div>
+    <div>
+      <h2>{t.houseRules}</h2>
+      <ul class="list">{p.rules[lang].map((a) => <li>{a}</li>)}</ul>
+    </div>
+  </section>
+
+  <BookingWidget p={p} lang={lang} />
+
+  <section class="section wrap two loc">
+    <div>
+      <h2>{t.location}</h2>
+      <p class="muted">{p.map.label[lang]}</p>
+      <ul class="list">{p.nearby[lang].map((a) => <li>{a}</li>)}</ul>
+    </div>
+    <iframe
+      title={`${t.location} – ${p.name}`}
+      loading="lazy"
+      src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${p.map.lat},${p.map.lng}`}
+    ></iframe>
+  </section>
+</Base>
+
+<style>
+  .head { padding-top: clamp(2.5rem, 5vw, 4.5rem); }
+  .head h1 { color: var(--accent); }
+  .facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; list-style: none; padding: 0; margin: 0 0 2rem; color: var(--ink-2); }
+  .facts b { color: var(--ink); font-weight: 600; }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 0.6rem;
+    height: clamp(320px, 52vw, 620px);
+  }
+  .gallery :global(.g0) { grid-row: span 2; }
+  .gallery :global(.g3) { grid-column: span 2; }
+  @media (max-width: 720px) {
+    .gallery { grid-template-columns: 1fr 1fr; height: auto; }
+    .gallery :global(.g0) { grid-column: span 2; grid-row: auto; aspect-ratio: 4/3; }
+    .gallery :global(.g1), .gallery :global(.g2) { aspect-ratio: 1; }
+    .gallery :global(.g3) { display: none; }
+  }
+
+  .body { display: grid; grid-template-columns: 1fr 320px; gap: clamp(2rem, 6vw, 6rem); }
+  @media (max-width: 860px) { .body { grid-template-columns: 1fr; } }
+  .side { align-self: start; position: sticky; top: 90px; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
+  .side dl { margin: 0 0 1.5rem; display: grid; gap: 0.8rem; }
+  .side dl div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; }
+  .side dt { color: var(--ink-2); }
+  .side dd { margin: 0; font-weight: 600; }
+  .side .btn { width: 100%; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 6vw, 6rem); }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  .list { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 2rem; }
+  .list li { padding: 0.55rem 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+  .two:not(.loc) > div:last-child .list { columns: 1; }
+  .loc .list { columns: 1; }
+  .muted { color: var(--ink-2); }
+  iframe { width: 100%; min-height: 380px; border: 0; border-radius: var(--radius); filter: saturate(0.6) sepia(0.15); }
+</style>

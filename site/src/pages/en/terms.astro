@@ -1,0 +1,21 @@
+---
+import Legal from "../../components/Legal.astro";
+import { BRAND } from "../../config/brand";
+---
+<Legal lang="en" title="Terms & cancellation policy" altHref="/it/termini/">
+  <h2>1. Booking and payment</h2>
+  <p>Your booking is confirmed once payment via Stripe succeeds. The total includes the stay, final cleaning and, where applicable, the municipal tourist tax. You will receive a confirmation email with your booking code.</p>
+  <h2>2. Cancellation</h2>
+  <ul>
+    <li>Cancel up to 30 days before arrival: 100% refund.</li>
+    <li>29 to 14 days before arrival: 50% refund.</li>
+    <li>Less than 14 days before arrival or no-show: no refund.</li>
+  </ul>
+  <p>To cancel, email <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a> with your booking code.</p>
+  <h2>3. Check-in and guest registration</h2>
+  <p>Under Italian law (art. 109 TULPS) guests must provide a valid ID before arrival for registration with the police (Alloggiati Web).</p>
+  <h2>4. House rules</h2>
+  <p>The number of guests may not exceed the number booked. No smoking indoors. Any damage will be charged.</p>
+  <h2>5. Operator</h2>
+  <p>{BRAND.company}</p>
+</Legal>
