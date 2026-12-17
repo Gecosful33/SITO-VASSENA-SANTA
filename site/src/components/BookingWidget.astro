@@ -1,5 +1,6 @@
 ---
 import type { Property } from "../data/properties";
+import { BRAND } from "../config/brand";
 import { ui, type Lang } from "../i18n/ui";
 interface Props { p: Property; lang: Lang }
 const { p, lang } = Astro.props;
@@ -10,49 +11,53 @@ const strings = {
   touristTax: t.touristTax, total: t.total, errors: t.errors, loading: t.loading, cancelledMsg: t.cancelledMsg,
   unavailable: t.unavailable,
 };
+const chevron = "M9 6l6 6-6 6";
 ---
-<section class="book section" id="prenota" data-slug={p.slug} data-lang={lang} data-max={p.guests} data-i18n={JSON.stringify(strings)}>
-  <div class="wrap">
+<section class="book section" id="prenota" aria-labelledby="h-book" data-slug={p.slug} data-lang={lang} data-max={p.guests} data-i18n={JSON.stringify(strings)}>
+  <div class="container">
     <div class="bhead">
-      <h2>{t.availability}</h2>
-      <p class="hint" data-hint>{t.selectDates}</p>
+      <h2 id="h-book">{t.availability}</h2>
+      <p class="hint lead" data-hint aria-live="polite">{t.selectDates}</p>
     </div>
-    <p class="notice" data-notice hidden></p>
+    <p class="notice" data-notice role="status" hidden></p>
     <div class="bgrid">
       <div class="cal-wrap">
         <div class="cal-nav">
-          <button type="button" class="nav" data-prev aria-label="‹">‹</button>
-          <button type="button" class="nav" data-next aria-label="›">›</button>
+          <button type="button" class="nav" data-prev aria-label={t.prevMonth}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d={chevron} transform="rotate(180 12 12)" /></svg></button>
+          <button type="button" class="nav" data-next aria-label={t.nextMonth}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d={chevron} /></svg></button>
         </div>
-        <div class="cal" data-cal aria-live="polite"><p class="loading">{t.loading}</p></div>
-        <button type="button" class="link" data-clear hidden>{t.clear}</button>
+        <div class="cal" data-cal><p class="loading">{t.loading}</p></div>
+        <button type="button" class="clear" data-clear hidden>{t.clear}</button>
       </div>
 
-      <form class="panel" data-form novalidate>
+      <form class="card stock" data-form novalidate>
+        <p class="house">{p.name}<span>{BRAND.name}</span></p>
         <div class="dates">
-          <div><span class="eyebrow">{t.checkin}</span><output data-in>—</output></div>
-          <div><span class="eyebrow">{t.checkout}</span><output data-out>—</output></div>
+          <div><span class="lbl">{t.checkin}</span><output data-in>…</output></div>
+          <div><span class="lbl">{t.checkout}</span><output data-out>…</output></div>
         </div>
         <div class="guests">
-          <label>{t.adults}
+          <label><span class="lbl">{t.adults}</span>
             <select name="adults">{Array.from({ length: p.guests }, (_, i) => <option value={i + 1} selected={i === 1}>{i + 1}</option>)}</select>
           </label>
-          <label>{t.children}
+          <label><span class="lbl">{t.children}</span>
             <select name="children">{Array.from({ length: p.guests }, (_, i) => <option value={i}>{i}</option>)}</select>
           </label>
         </div>
 
         <div class="quote" data-quote hidden></div>
+        <button class="btn pay" type="button" data-rest disabled>{t.pickDates}</button>
         <p class="err" data-err role="alert" hidden></p>
 
         <fieldset data-contact hidden>
-          <label>{t.name}<input name="name" autocomplete="name" required maxlength="120" /></label>
-          <label>{t.email}<input name="email" type="email" autocomplete="email" required maxlength="200" /></label>
-          <label>{t.phone}<input name="phone" type="tel" autocomplete="tel" maxlength="40" /></label>
-          <label>{t.notes}<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+          <legend class="visually-hidden">{t.name}</legend>
+          <label><span class="lbl">{t.name}</span><input name="name" autocomplete="name" required maxlength="120" /></label>
+          <label><span class="lbl">{t.email}</span><input name="email" type="email" inputmode="email" autocomplete="email" required maxlength="200" /></label>
+          <label><span class="lbl">{t.phone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" /></label>
+          <label><span class="lbl">{t.notes}</span><textarea name="notes" rows="2" maxlength="1000"></textarea></label>
           <label class="check"><input type="checkbox" name="acceptTerms" required /> <span set:html={t.acceptTerms} /></label>
           <button class="btn pay" type="submit">{t.payNow}</button>
-          <p class="secure">🔒 Stripe · Visa · Mastercard · Amex · Apple Pay · Google Pay</p>
+          <p class="secure">{t.secure}</p>
         </fieldset>
       </form>
     </div>
@@ -60,64 +65,105 @@ const strings = {
 </section>
 
 <style>
-  .book { background: var(--paper-2); scroll-margin-top: 64px; }
-  .bhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
-  .bhead h2 { margin: 0; }
-  .hint { color: var(--ink-2); margin: 0; }
-  .notice { background: #fff4e5; border-left: 3px solid var(--sun); padding: 0.8rem 1rem; }
-  .bgrid { display: grid; grid-template-columns: 1fr 360px; gap: 2rem; align-items: start; }
-  @media (max-width: 960px) { .bgrid { grid-template-columns: 1fr; } }
+  .book { background: var(--color-paper-2); scroll-margin-top: var(--nav-h); }
+  .bhead { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); align-items: baseline; margin-bottom: var(--space-2xl); }
+  .hint { color: var(--color-ink-2); }
+  @media (max-width: 60rem) { .bhead { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } }
+  .notice { background: var(--color-note); padding: var(--space-md) var(--space-lg); margin: 0 0 var(--space-xl); color: var(--color-ink); }
+  .bgrid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-3xl); align-items: start; }
+  @media (max-width: 60rem) { .bgrid { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); } }
 
   .cal-wrap { position: relative; }
-  .cal-nav { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; pointer-events: none; }
+  .cal-nav { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; pointer-events: none; z-index: var(--z-raised); }
   .nav {
-    pointer-events: auto; width: 2.2rem; height: 2.2rem; border-radius: 50%;
-    border: 1px solid var(--line); background: var(--paper); cursor: pointer; font-size: 1.2rem; line-height: 1;
+    pointer-events: auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: var(--rule-hair) solid var(--color-ink);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
   }
-  .nav:disabled { opacity: 0.3; cursor: default; }
-  .cal { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; min-height: 360px; }
-  @media (max-width: 640px) { .cal { grid-template-columns: 1fr; } .cal :global(.month:nth-child(2)) { display: none; } }
-  .cal :global(.month h3) { text-align: center; font-size: 1.15rem; margin: 0.4rem 0 1rem; }
-  .cal :global(.days) { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-  .cal :global(.wd) { text-align: center; font-size: 0.72rem; color: var(--ink-2); padding-bottom: 0.4rem; }
-  .cal :global(.d) {
-    aspect-ratio: 1 / 1.05; border: 0; background: var(--paper); border-radius: 3px; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    font: 500 0.92rem/1 var(--sans); color: var(--ink); padding: 0;
-  }
-  .cal :global(.d small) { font-size: 0.64rem; color: var(--ink-2); font-weight: 500; }
-  .cal :global(.d:hover:not(:disabled)) { outline: 1px solid var(--accent); }
-  .cal :global(.d:disabled) { cursor: default; background: transparent; color: #b5ada0; text-decoration: line-through; }
-  .cal :global(.d:disabled small) { visibility: hidden; }
-  .cal :global(.d.co-only) { text-decoration: none; color: var(--ink-2); background: transparent; }
-  .cal :global(.d.in-range) { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
-  .cal :global(.d.sel) { background: var(--accent); color: #fff; }
-  .cal :global(.d.sel small) { color: rgba(255,255,255,0.85); }
-  .cal :global(.pad) { visibility: hidden; }
-  .link { background: none; border: 0; padding: 0; margin-top: 1rem; color: var(--ink-2); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.9rem; }
-  .loading { grid-column: 1 / -1; color: var(--ink-2); }
+  .nav svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .nav:hover { background: var(--color-ink); color: var(--color-paper); }
+  .nav:active { transform: translateY(1px); }
+  .nav:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .nav:disabled { opacity: 0.55; cursor: not-allowed; border-color: var(--color-rule); color: var(--color-muted); background: transparent; }
 
-  .panel { background: var(--paper); border-radius: var(--radius); padding: 1.5rem; display: grid; gap: 1.2rem; position: sticky; top: 84px; }
-  .dates { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--radius); }
-  .dates > div { padding: 0.7rem 0.9rem; display: grid; gap: 0.3rem; }
-  .dates > div + div { border-left: 1px solid var(--line); }
-  output { font-weight: 600; }
-  .guests { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-  label { display: grid; gap: 0.35rem; font-size: 0.85rem; color: var(--ink-2); }
-  select, input, textarea {
-    font: inherit; font-size: 1rem; color: var(--ink); padding: 0.65rem 0.75rem;
-    border: 1px solid var(--line); border-radius: var(--radius); background: #fff; width: 100%;
+  .cal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2xl); min-height: 380px; }
+  @media (max-width: 40rem) { .cal { grid-template-columns: minmax(0, 1fr); } .cal :global(.month:nth-child(2)) { display: none; } }
+  .cal :global(.month h3) { text-align: center; margin: var(--space-xs) 0 var(--space-lg); }
+  .cal :global(.days) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: var(--rule-head) solid var(--color-ink); padding-top: var(--space-xs); }
+  .cal :global(.wd) { text-align: center; font-size: var(--text-sm); color: var(--color-muted); padding-block: var(--space-xs); }
+  .cal :global(.d) {
+    position: relative;
+    aspect-ratio: 1 / 1.08;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3xs);
+    padding: 0;
+    font: var(--serif-small) var(--text-lg) / 1 var(--font-display);
+    transition: background-color var(--dur-micro) var(--ease-out);
   }
-  fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.8rem; }
-  .check { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.82rem; }
-  .check input { width: auto; margin-top: 0.2rem; }
-  .pay { width: 100%; margin-top: 0.4rem; }
-  .secure { font-size: 0.75rem; color: var(--ink-2); text-align: center; margin: 0; }
-  .quote :global(table) { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-  .quote :global(td) { padding: 0.35rem 0; }
-  .quote :global(td:last-child) { text-align: right; font-variant-numeric: tabular-nums; }
-  .quote :global(tr.tot td) { border-top: 1px solid var(--ink); padding-top: 0.7rem; font-weight: 700; font-size: 1.1rem; }
-  .err { color: #a3361b; margin: 0; font-size: 0.92rem; }
+  .cal :global(.d small) { font: 400 0.75rem / 1 var(--font-body); color: var(--color-muted); }
+  .cal :global(.d:hover:not(:disabled)) { background: var(--color-paper-3); }
+  .cal :global(.d:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 0; }
+  .cal :global(.d:disabled) { cursor: not-allowed; color: var(--color-strike); }
+  .cal :global(.d.co-only) { color: var(--color-muted); }
+  .cal :global(.d.in-range) { background: var(--color-paper-3); border-radius: 0; }
+  .cal :global(.d.sel) { box-shadow: inset 0 0 0 1px var(--color-ink), inset 1px 2px 3px var(--press); background: var(--color-card); }
+  .cal :global(.pad) { visibility: hidden; }
+  .clear { margin-top: var(--space-lg); min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 0.22em; cursor: pointer; }
+  .clear:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .loading { grid-column: 1 / -1; color: var(--color-muted); }
+
+  /* The booking card: cotton stock, the house name pressed, ruled lines to write on. */
+  .card { display: grid; gap: var(--space-lg); padding: var(--space-2xl) var(--space-xl); position: sticky; top: calc(var(--nav-h) + var(--space-lg)); text-shadow: 0 1px 0 var(--lit); }
+  .house { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-md); font: var(--serif-small) var(--text-title) / 1.1 var(--font-display); color: var(--color-ink); padding-bottom: var(--space-md); border-bottom: var(--rule-head) solid var(--color-ink); }
+  .house span { font: 400 var(--text-sm) / 1 var(--font-body); color: var(--color-pencil); }
+  .lbl { display: block; font-size: var(--text-sm); color: var(--color-muted); }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); }
+  .dates > div { border-bottom: var(--rule-hair) solid var(--color-card-edge); padding-bottom: var(--space-xs); }
+  output { display: block; font: var(--serif-small) var(--text-lg) / 1.4 var(--font-display); color: var(--color-ink); min-height: 1.4em; }
+  .guests { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); }
+  label { display: grid; gap: var(--space-2xs); }
+  select, input:not([type="checkbox"]), textarea {
+    width: 100%;
+    min-height: 48px;
+    padding: var(--space-xs) 0;
+    border: 0;
+    border-bottom: var(--rule-hair) solid var(--color-muted);
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font-size: var(--text-md);
+  }
+  textarea { resize: vertical; }
+  select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+  fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-md); }
+  .check { display: flex; gap: var(--space-sm); align-items: flex-start; font-size: var(--text-sm); color: var(--color-ink-2); }
+  .check input { width: 20px; height: 20px; margin-top: var(--space-3xs); accent-color: var(--color-ink); flex-shrink: 0; }
+  .check :global(a) { color: var(--color-ink); text-decoration-color: var(--color-accent); }
+  .pay { width: 100%; margin-top: var(--space-xs); }
+  .secure { font-size: var(--text-sm); color: var(--color-muted); }
+  .quote :global(table) { width: 100%; border-collapse: collapse; }
+  .quote :global(td) { padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-card-edge); color: var(--color-ink-2); }
+  .quote :global(td:last-child) { text-align: right; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+  .quote :global(tr.tot td) { border-bottom: 0; border-top: var(--rule-head) solid var(--color-ink); padding-top: var(--space-md); font: var(--serif-small) var(--text-title) / 1.2 var(--font-display); color: var(--color-ink); }
+  .err { color: var(--color-error); }
+  @media (prefers-reduced-motion: reduce) { .nav:active { transform: none; } }
 </style>
 
 <script>
@@ -188,8 +234,8 @@ const strings = {
     }).join("");
     $<HTMLButtonElement>("[data-prev]").disabled = offset <= 0;
     $<HTMLButtonElement>("[data-next]").disabled = offset >= 11;
-    $("[data-in]").textContent = checkIn ? fmt(checkIn) : "—";
-    $("[data-out]").textContent = checkOut ? fmt(checkOut) : "—";
+    $("[data-in]").textContent = checkIn ? fmt(checkIn) : "…";
+    $("[data-out]").textContent = checkOut ? fmt(checkOut) : "…";
     $("[data-hint]").textContent = checkIn && !checkOut ? s.selectCheckout : s.selectDates;
     $("[data-clear]").hidden = !checkIn;
   }
@@ -219,7 +265,7 @@ const strings = {
   async function updateQuote() {
     const q = $("[data-quote]"), contact = $("[data-contact]");
     showErr(null);
-    if (!checkIn || !checkOut) { q.hidden = true; contact.hidden = true; return; }
+    if (!checkIn || !checkOut) { q.hidden = true; contact.hidden = true; $("[data-rest]").hidden = false; return; }
     const seq = ++quoteSeq;
     q.hidden = false; q.innerHTML = `<p>${s.loading}</p>`;
     const res = await fetch("/api/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, checkIn, checkOut, ...guests() }) });
@@ -232,7 +278,7 @@ const strings = {
       ${qt.cleaning ? `<tr><td>${s.cleaning}</td><td>${eur(qt.cleaning)}</td></tr>` : ""}
       ${qt.touristTax ? `<tr><td>${s.touristTax}</td><td>${eur(qt.touristTax)}</td></tr>` : ""}
       <tr class="tot"><td>${s.total}</td><td>${eur(qt.total)}</td></tr></table>`;
-    contact.hidden = false;
+    contact.hidden = false; $("[data-rest]").hidden = true;
   }
 
   form.addEventListener("submit", async (e) => {
@@ -240,7 +286,7 @@ const strings = {
     if (!checkIn || !checkOut) return;
     const fd = new FormData(form);
     if (!fd.get("acceptTerms")) { showErr(s.errors.TERMS_REQUIRED); return; }
-    const btn = form.querySelector<HTMLButtonElement>(".pay")!;
+    const btn = form.querySelector<HTMLButtonElement>(".pay[type=submit]")!;
     btn.disabled = true;
     try {
       const res = await fetch("/api/checkout", {
@@ -266,7 +312,20 @@ const strings = {
     cal = await res.json();
     occupied = new Set(cal!.occupied);
     if (checkIn && occupied.has(checkIn)) checkIn = checkOut = null;
+    // Date proposte dalla home (?in=…&out=…): selezionate se ancora libere.
+    const q = new URLSearchParams(location.search);
+    const qi = q.get("in"), qo = q.get("out");
+    if (!checkIn && qi && qo && /^\d{4}-\d{2}-\d{2}$/.test(qi) && /^\d{4}-\d{2}-\d{2}$/.test(qo) && qi >= cal!.from && !occupied.has(qi)) {
+      checkIn = qi;
+      if (validCheckout(qo)) {
+        checkOut = qo;
+        const now = new Date();
+        const m = (Number(qi.slice(0, 4)) - now.getUTCFullYear()) * 12 + Number(qi.slice(5, 7)) - 1 - now.getUTCMonth();
+        offset = Math.max(0, Math.min(11, m));
+      } else checkIn = null;
+    }
     render();
+    if (checkIn && checkOut) updateQuote();
   }
   load();
 </script>

@@ -1,10 +1,18 @@
 ---
 import Base from "../layouts/Base.astro";
+import { ui } from "../i18n/ui";
 ---
-<Base lang="it" title="Pagina non trovata" altHref="/en/">
-  <section class="section wrap">
+<Base lang="it" title="404" altHref="/en/">
+  <section class="section container nf">
     <h1>404</h1>
-    <p>Pagina non trovata · Page not found</p>
+    <p class="lead">{ui.it.notFound} {ui.en.notFound}</p>
     <p><a class="btn" href="/it/">Home</a></p>
   </section>
 </Base>
+<style>
+  .nf { display: grid; gap: var(--space-lg); padding-top: var(--space-3xl); }
+</style>
+
+<style is:global>
+  html, body { overflow-x: clip; }
+</style>

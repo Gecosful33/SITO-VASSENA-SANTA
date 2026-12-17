@@ -10,114 +10,273 @@ export function getStaticPaths() {
 }
 const lang = Astro.params.lang as Lang;
 const t = ui[lang];
-const [lake, sea] = properties;
+const [villa, tig] = properties;
+const free = { nightsFrom: t.nightsFrom, none: t.freeNone, until: lang === "en" ? "out" : "partenza", lang };
 ---
-<Base lang={lang} title={`${BRAND.name} — ${BRAND.tagline[lang]}`} altHref={`/${altLang(lang)}/`}>
-  <section class="hero">
-    <div class="wrap">
-      <p class="eyebrow">{lang === "it" ? "Case vacanza · Prenotazione diretta" : "Holiday homes · Direct booking"}</p>
-      <h1>
-        {lang === "it" ? <>Acqua <em>dolce</em>,<br />acqua <em>salata</em>.</> : <>Fresh <em>water</em>,<br />salt <em>water</em>.</>}
-      </h1>
-      <p class="lede">
-        {lang === "it"
-          ? "Una villa sul Lago di Como e un appartamento sul Golfo del Tigullio. Prezzi aggiornati, calendario sincronizzato, pagamento sicuro: senza commissioni dei portali."
-          : "A villa on Lake Como and an apartment on the Gulf of Tigullio. Live prices, synced calendar, secure payment: no booking-portal fees."}
-      </p>
+<Base lang={lang} title={`${BRAND.name}: ${t.heroHead}`} description={t.heroLine} altHref={`/${altLang(lang)}/`} overlay>
+  <section class="hero" aria-labelledby="h-hero">
+    <div class="diptych">
+      <Photo p={villa} i={0} lang={lang} ratio="auto" eager sizes="50vw" position="40% 60%" />
+      <Photo p={tig} i={0} lang={lang} ratio="auto" eager sizes="50vw" position="55% 50%" />
     </div>
-    <div class="split wrap">
-      {[lake, sea].map((p, i) => (
-        <a class="pane" href={`/${lang}/${p.slug}/`} style={`--accent:${p.accent}`}>
-          <Photo p={p} i={0} lang={lang} eager />
-          <div class="pane-cap">
-            <span class="eyebrow">{p.water[lang]} · {i === 0 ? "Como" : "Liguria"}</span>
-            <span class="pane-name">{p.name}</span>
-            <span class="pane-from">{t.fromPerNight} €{p.fromPrice} {t.perNight}</span>
-          </div>
-        </a>
-      ))}
+    <div class="plate">
+      <div class="container plate-in">
+        <h1 id="h-hero">{t.heroHead}</h1>
+        <p class="lead">{t.heroLine}</p>
+        <a class="btn on-photo" href="#case">{t.heroAction}</a>
+      </div>
     </div>
   </section>
 
-  {properties.map((p, i) => (
-    <section class={`home section ${i % 2 ? "flip" : ""}`} style={`--accent:${p.accent}`} id={p.slug}>
-      <div class="wrap grid">
-        <div class="media">
-          <Photo p={p} i={1} lang={lang} class="m1" />
-          <Photo p={p} i={2} lang={lang} class="m2" />
-        </div>
-        <div class="copy">
-          <p class="eyebrow">{String(i + 1).padStart(2, "0")} — {p.place[lang]}</p>
-          <h2>{p.name}</h2>
-          <p class="intro">{p.intro[lang]}</p>
-          <ul class="facts">
-            <li><b>{p.guests}</b> {t.guests}</li>
-            <li><b>{p.bedrooms}</b> {t.bedrooms}</li>
-            <li><b>{p.bathrooms}</b> {t.bathrooms}</li>
-            {p.rating && <li><b>★ {p.rating.value.toLocaleString(lang)}</b> · {p.rating.count} {t.reviews}</li>}
-          </ul>
-          <ul class="hl">{p.highlights[lang].map((h) => <li>{h}</li>)}</ul>
-          <div class="cta">
-            <a class="btn" href={`/${lang}/${p.slug}/#prenota`}>{t.bookDirect}</a>
-            <a class="btn ghost" href={`/${lang}/${p.slug}/`}>{t.discover}</a>
-          </div>
-        </div>
-      </div>
-    </section>
-  ))}
-
-  <section class="why section">
-    <div class="wrap">
-      <h2>{t.whyTitle}</h2>
-      <ol>
-        {t.why.map(([h, d], i) => (
-          <li><span class="n">{i + 1}</span><h3>{h}</h3><p>{d}</p></li>
+  <section class="homes section" id="case" aria-label={t.homes}>
+    <div class="container">
+      <fieldset class="seg">
+        <legend class="visually-hidden">{t.switchLabel}</legend>
+        {properties.map((p, i) => (
+          <>
+            <input type="radio" name="home" id={`home-${p.slug}`} value={p.slug} checked={i === 0} />
+            <label for={`home-${p.slug}`}>{p.name}<span>{p.short[lang]}</span></label>
+          </>
         ))}
-      </ol>
+      </fieldset>
+      <div class="states">
+        {properties.map((p) => (
+          <article class="state" data-home={p.slug} aria-labelledby={`n-${p.slug}`}>
+            <Photo p={p} i={2} lang={lang} ratio="4 / 5" class="st-photo" />
+            <div class="st-text">
+              <h2 id={`n-${p.slug}`}>{p.name}</h2>
+              <p class="lead">{p.intro[lang]}</p>
+              <dl class="facts">
+                <div><dt>{t.guests}</dt><dd class="num">{p.guests}</dd></div>
+                <div><dt>{t.bedrooms}</dt><dd class="num">{p.bedrooms}</dd></div>
+                <div><dt>{t.bathrooms}</dt><dd class="num">{p.bathrooms}</dd></div>
+                {p.sizeSqm
+                  ? <div><dt>{t.size}</dt><dd class="num">{p.sizeSqm}&nbsp;m²</dd></div>
+                  : p.rating && <div><dt>{t.rating}</dt><dd class="num">{p.rating.value.toLocaleString(lang)}</dd></div>}
+              </dl>
+              <ul class="hl">{p.highlights[lang].map((h) => <li>{h}</li>)}</ul>
+              <div class="acts">
+                <a class="btn" href={`/${lang}/${p.slug}/#prenota`}>{t.checkDates}</a>
+                <a class="link" href={`/${lang}/${p.slug}/`}>{t.openHome}</a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="free section-s" aria-labelledby="h-free" data-free={JSON.stringify(free)}>
+    <div class="container free-in">
+      <div class="free-head">
+        <h2 id="h-free">{t.freeHead}</h2>
+        <p class="lead">{t.freeLine}</p>
+      </div>
+      <div class="free-cols">
+        {properties.map((p) => (
+          <div class="free-col">
+            <h3>{p.name}</h3>
+            <ul class="slots" data-slug={p.slug}>
+              <li><a class="link" href={`/${lang}/${p.slug}/#prenota`}>{t.freeNoScript}</a></li>
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="statement section-l" aria-label={t.statement}>
+    <div class="container st-grid">
+      <p class="say">{t.statement}</p>
+      <p class="dropcap body">{t.statementBody}</p>
+    </div>
+  </section>
+
+  <section class="beach" aria-label={villa.photos[1].caption?.[lang]}>
+    <div class="container">
+      <Photo p={villa} i={1} lang={lang} ratio="21 / 9" sizes="(min-width: 90rem) 1312px, 100vw" position="50% 70%" />
+      <p class="caption">{t.beachCaption}</p>
+    </div>
+  </section>
+
+  <section class="practical section" aria-labelledby="h-prac">
+    <div class="container">
+      <h2 id="h-prac">{t.practicalHead}</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col"><span class="visually-hidden">{t.homes}</span></th>{properties.map((p) => <th scope="col">{p.name}</th>)}</tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">{t.address}</th>{properties.map((p) => <td>{p.address[lang]}</td>)}</tr>
+            <tr><th scope="row">{t.checkin}</th>{properties.map((p) => <td class="num">{p.checkin}</td>)}</tr>
+            <tr><th scope="row">{t.checkout}</th>{properties.map((p) => <td class="num">{lang === "it" ? "entro le" : "by"} {p.checkout}</td>)}</tr>
+            <tr><th scope="row">{t.parking}</th>{properties.map((p) => <td>{p.parking[lang]}</td>)}</tr>
+            <tr><th scope="row">{t.toWater}</th>{properties.map((p) => <td>{p.toWater[lang]}</td>)}</tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
 </Base>
 
 <style>
-  .hero { padding-top: clamp(3rem, 7vw, 6rem); }
-  .lede { max-width: 52ch; font-size: 1.15rem; color: var(--ink-2); margin: 1.5rem 0 3rem; }
-  h1 em { color: var(--lake); }
-  h1 em:last-of-type { color: var(--sea); }
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-  @media (max-width: 720px) { .split { grid-template-columns: 1fr; } }
-  .pane { position: relative; display: block; aspect-ratio: 4 / 5; text-decoration: none; overflow: hidden; border-radius: var(--radius); }
-  .pane :global(.photo) { transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
-  .pane:hover :global(.photo) { transform: scale(1.03); }
-  .pane-cap {
-    position: absolute; inset: auto 0 0; padding: 1.6rem;
-    display: grid; gap: 0.35rem; color: #fff;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.45));
+  /* Hero: the two homes hung edge to edge, the head on an ink plate at the foot. */
+  .hero { position: relative; height: 100dvh; min-height: 560px; max-height: 1080px; }
+  .diptych { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3xs); }
+  .diptych :global(.print), .diptych :global([data-slot]) { height: 100%; }
+  .plate {
+    position: absolute;
+    z-index: var(--z-raised);
+    inset: auto 0 0;
+    padding-block: var(--space-3xl) var(--space-2xl);
+    background: linear-gradient(to top, var(--scrim) 0%, var(--scrim) 55%, var(--scrim-0) 100%);
+    padding-top: calc(var(--space-3xl) * 2);
+    color: var(--on-photo);
   }
-  .pane-cap .eyebrow { color: rgba(255, 255, 255, 0.8); }
-  .pane-name { font: 400 clamp(2rem, 4vw, 3rem)/1 var(--serif); }
-  .pane-from { font-size: 0.95rem; opacity: 0.9; }
-  .pane:hover { color: #fff; }
-  .pane :global(.ph span) { display: none; }
+  .plate-in { display: grid; gap: var(--space-md); justify-items: start; }
+  .plate h1 { color: var(--on-photo); font-size: var(--text-poster); line-height: 0.98; max-width: 14ch; text-wrap: balance; }
+  .plate .lead { color: var(--on-photo-2); margin-bottom: var(--space-sm); }
+  @media (max-width: 40rem) {
+    .diptych { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; }
+  }
 
-  .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(2rem, 6vw, 6rem); align-items: center; }
-  .flip .media { order: 2; }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .flip .media { order: 0; } }
-  .media { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; align-items: end; }
-  .media :global(.m1) { aspect-ratio: 3 / 4; }
-  .media :global(.m2) { aspect-ratio: 3 / 4; transform: translateY(18%); }
-  .copy h2 { font-size: clamp(2.4rem, 5vw, 4rem); margin-top: 0.6rem; color: var(--accent); }
-  .intro { font-size: 1.2rem; max-width: 40ch; }
-  .facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; list-style: none; padding: 1rem 0; margin: 1rem 0; border-block: 1px solid var(--line); }
-  .facts b { font-weight: 600; }
-  .hl { list-style: none; padding: 0; columns: 2; color: var(--ink-2); }
-  .hl li::before { content: "— "; color: var(--accent); }
-  .cta { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 2rem; }
+  /* The homes as a switcher. */
+  .seg { border: 0; padding: 0; margin: 0 0 var(--space-2xl); display: flex; border-top: var(--rule-head) solid var(--color-ink); }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg label {
+    flex: 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-md);
+    min-height: 96px;
+    padding: var(--space-lg) 0;
+    font: var(--display-weight) var(--text-title) / 1.2 var(--font-display);
+    color: var(--color-muted);
+    cursor: pointer;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    transition: color var(--dur-short) var(--ease-out);
+  }
+  .seg label + input + label { padding-left: var(--space-lg); border-left: var(--rule-hair) solid var(--color-rule); }
+  .seg label span { font: 400 var(--text-sm) / 1 var(--font-body); color: var(--color-muted); padding-right: var(--space-lg); }
+  .seg label:hover { color: var(--color-ink); }
+  .seg input:checked + label { color: var(--color-ink); border-bottom: 2px solid var(--color-ink); }
+  .seg input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-  .why { background: var(--paper-2); }
-  .why ol { list-style: none; padding: 0; margin: 3rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
-  @media (max-width: 800px) { .why ol { grid-template-columns: 1fr; } }
-  .why li { border-top: 1px solid var(--ink); padding-top: 1.2rem; }
-  .n { font: 400 2.4rem/1 var(--serif); color: var(--sun); }
-  .why h3 { margin: 0.8rem 0 0.4rem; }
-  .why p { color: var(--ink-2); margin: 0; }
+  .state { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: var(--space-3xl); align-items: center; }
+  .state + .state { margin-top: var(--section-gap); }
+  .homes:has(#home-villa-franca:checked) .state[data-home="tigullio"],
+  .homes:has(#home-tigullio:checked) .state[data-home="villa-franca"] { display: none; }
+  .homes:has(#home-tigullio:checked) .state + .state { margin-top: 0; }
+  .st-text { display: grid; gap: var(--space-lg); }
+  .st-text h2 { font-size: var(--text-display); }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--space-md) 0 0; border-top: var(--rule-head) solid var(--color-ink); }
+  .facts div { padding: var(--space-md) var(--space-md) 0 0; }
+  .facts div + div { padding-left: var(--space-md); border-left: var(--rule-hair) solid var(--color-rule); }
+  .facts dt { font-size: var(--text-sm); color: var(--color-muted); }
+  .facts dd { margin: 0; font: var(--display-weight) var(--text-section) / 1 var(--font-display); color: var(--color-ink); }
+  .hl { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xs) var(--space-lg); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg); margin-top: var(--space-sm); }
+  @media (max-width: 60rem) {
+    .state { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .facts div + div:nth-child(3) { padding-left: 0; border-left: 0; }
+  }
+
+  /* Next free nights: a change of paper. */
+  .free { background: var(--color-paper-2); }
+  .free-in { display: grid; gap: var(--space-2xl); }
+  .free-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-md) var(--gap-columns); align-items: end; }
+  .free-head .lead { max-width: 34ch; }
+  .free-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-columns); }
+  .free-col h3 { max-width: none; padding-bottom: var(--space-sm); border-bottom: var(--rule-head) solid var(--color-ink); }
+  .slots { list-style: none; padding: 0; margin: 0; }
+  .slots li { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .slots li:has(.link) { padding-block: var(--space-md); }
+  .slots :global(a.slot) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: var(--space-xs) var(--space-md);
+    min-height: 96px;
+    padding: var(--space-lg) 0;
+    text-decoration: none;
+    color: var(--color-ink);
+    transition: background-color var(--dur-short) var(--ease-out);
+  }
+  .slots :global(a.slot) { padding-inline: var(--space-sm); margin-inline: calc(var(--space-sm) * -1); border-radius: 3px; }
+  .slots :global(a.slot:hover) { background: var(--color-paper-3); }
+  .slots :global(.d) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-color: var(--color-rule); }
+  .slots :global(a.slot:hover .d) { text-decoration-color: var(--color-ink); }
+  .slots :global(a.slot:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .slots :global(.d) { font: var(--serif-small) var(--text-2xl) / 1.1 var(--font-display); }
+  .slots :global(.e) { font: var(--serif-small) var(--text-xl) / 1.1 var(--font-display); }
+  .slots :global(.p) { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-muted); }
+  @media (max-width: 60rem) { .free-head, .free-cols { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); } }
+
+  /* The statement. */
+  .st-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-2xl) var(--gap-columns); }
+  .say {
+    grid-column: 1 / span 10;
+    font: var(--statement-weight) var(--text-display) / 1.06 var(--font-display);
+    letter-spacing: var(--tracking-statement);
+    color: var(--color-ink);
+    max-width: 22ch;
+    text-wrap: balance;
+  }
+  .body { grid-column: 6 / span 6; max-width: 56ch; }
+  @media (max-width: 60rem) { .say, .body { grid-column: 1 / -1; } }
+
+  /* The beach, across the page. */
+  @media (min-width: 60rem) { .beach :global(.print [data-slot]) { min-height: 440px; } }
+  @media (max-width: 60rem) { .beach :global(.print) { --ratio: 4 / 3 !important; } }
+
+  /* Arrivals and departures as a ruled table. */
+  .practical h2 { margin-bottom: var(--space-2xl); }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; border-top: var(--rule-head) solid var(--color-ink); }
+  th, td { text-align: left; padding: var(--space-md) var(--space-md) var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule); vertical-align: baseline; }
+  thead th { font: var(--serif-small) var(--text-title) / 1.2 var(--font-display); color: var(--color-ink); padding-block: var(--space-lg); }
+  tbody th { font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); width: 20%; white-space: nowrap; }
+  td { color: var(--color-ink); width: 40%; }
 </style>
+
+<script>
+  // Le prossime notti libere: legge il calendario di ogni casa e propone i primi soggiorni possibili.
+  type Cal = { from: string; to: string; occupied: string[]; prices: Record<string, number>; minNightsDefault: number; periods: { from: string; to: string; minNights: number | null }[] };
+  const sec = document.querySelector<HTMLElement>("[data-free]")!;
+  const cfg = JSON.parse(sec.dataset.free!) as { nightsFrom: string; none: string; until: string; lang: "it" | "en" };
+  const loc = cfg.lang === "en" ? "en-GB" : "it-IT";
+  const add = (x: string, n: number) => { const d = new Date(x + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const day = (x: string) => new Date(x + "T00:00:00Z").toLocaleDateString(loc, { day: "numeric", month: "short", timeZone: "UTC" });
+  const eur = (c: number) => new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(c / 100);
+
+  function minFor(c: Cal, d: string) {
+    let best: Cal["periods"][number] | undefined;
+    for (const p of c.periods) if (d >= p.from && d <= p.to && (!best || p.from > best.from)) best = p;
+    return best?.minNights ?? c.minNightsDefault;
+  }
+
+  /** Primi quattro soggiorni liberi della durata minima, non sovrapposti, partendo da domani. */
+  function slots(c: Cal) {
+    const occ = new Set(c.occupied);
+    const out: { in: string; out: string; total: number; n: number }[] = [];
+    for (let d = add(c.from, 1); d < c.to && out.length < 4; d = add(d, 1)) {
+      const n = minFor(c, d);
+      let ok = true, total = 0;
+      for (let k = 0; k < n; k++) { const x = add(d, k); if (occ.has(x) || x >= c.to) { ok = false; break; } total += c.prices[x]; }
+      if (ok) { out.push({ in: d, out: add(d, n), total, n }); d = add(d, n + 6); }
+    }
+    return out;
+  }
+
+  sec.querySelectorAll<HTMLUListElement>("ul[data-slug]").forEach(async (ul) => {
+    const slug = ul.dataset.slug!;
+    const res = await fetch(`/api/properties/${slug}/calendar`).catch(() => null);
+    if (!res || !res.ok) return; // resta il link al calendario
+    const s = slots(await res.json());
+    if (!s.length) { ul.innerHTML = `<li><p class="p">${cfg.none}</p></li>`; return; }
+    ul.innerHTML = s.map((x) => `<li><a class="slot" href="/${cfg.lang}/${slug}/?in=${x.in}&out=${x.out}#prenota"><span class="d">${day(x.in)}</span><span class="e">${eur(x.total)}</span><span class="p">${cfg.until} ${day(x.out)}, ${x.n} ${cfg.nightsFrom.split(",")[0]}</span></a></li>`).join("");
+  });
+</script>

@@ -1,0 +1,30 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "site",
+  "shape": "Marquee Hero",
+  "theme": "atelier",
+  "axes": "light/roman-serif/cool",
+  "hero": "Poster",
+  "nav": "edge-aligned",
+  "footer": "index columns",
+  "imagery": "photographs",
+  "photos": [],
+  "entry": "/it/",
+  "fingerprint": "c8510a",
+  "sections": [
+   "hero",
+   "switcher",
+   "free-nights",
+   "statement",
+   "beach",
+   "practical",
+   "footer"
+  ],
+  "signature": "next free nights linking into the calendar",
+  "waived": [],
+  "prompt": "rendi il sito che sembri meno fatto da AI",
+  "date": "2026-12-17"
+ }
+]

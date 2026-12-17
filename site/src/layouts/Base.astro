@@ -8,12 +8,15 @@ interface Props {
   lang: Lang;
   title: string;
   description?: string;
-  altHref: string; // URL della stessa pagina nell'altra lingua
-  accent?: string;
+  altHref: string;
+  bookHref?: string; // dove porta "Prenota" nella nav
+  overlay?: boolean; // nav sopra una foto a tutta pagina
 }
-const { lang, title, description = BRAND.tagline[lang], altHref, accent } = Astro.props;
+const { lang, title, description = BRAND.tagline[lang], altHref, bookHref = `/${lang}/#case`, overlay = false } = Astro.props;
 const t = ui[lang];
 const other = altLang(lang);
+// Il timbro Hallmark resta leggibile anche nel CSS compilato (Vite elimina i commenti).
+const STAMP = "/* Hallmark \u00b7 shape: Marquee Hero (home), Photographic (homes) \u00b7 genre: editorial \u00b7 theme: Atelier (deal 1/3, seed two-holiday-homes-lakeside-e70d\u00b7294b682a\u00b72026-12-17\u00b7r0) \u00b7 redesign: full \u00b7 draw: c8510a \u00b7 job: book\n * hero: Poster (/), Poster (/[lang]/[slug]/), Banner (legal, confirm) \u00b7 nav: edge-aligned, wordmark and Prenota, sticky \u00b7 footer: index columns \u00b7 imagery: photographs, the owner's own 15, warm \u00b7 signature: the next free nights of each home, read live from the calendar, as buttons that open the home with those dates chosen\n * axes: light/roman-serif/cool \u00b7 posture: restrained \u00b7 contrast: pass \u00b7 fold: pass \u00b7 v2.0.0 */\n/* Hallmark \u00b7 pre-emit critique: P4 H4 E4 S5 R4 V4 \u00b7 weakest: P, a booking site argues little; the statement says the one thing a guest could disagree with (the portal fee) instead of a three-up of reasons */\n/* Hallmark \u00b7 dropped \"Perch\u00e9 prenotare sul sito\" three-up \u00b7 3 and 8 name the three equal tiles; the price argument survives as the statement */\n/* Hallmark \u00b7 dismissed 40 \u00b7 hero and nav text sit on the dark end of the scrim gradient; the 1.08 reading samples the transparent end above the photo, not behind the letters */\n/* Hallmark \u00b7 answered F-theme \u00b7 the heroes stay full-bleed Poster prints: the draw dealt Poster and the owner asked for sober luxury led by their own photographs; Atelier carries the paper, Sentient heads and ruled stock below the fold */\n/* Hallmark \u00b7 finish-review: subagent \u00b7 8 findings \u00b7 6 resolved 2 answered (theme in hero; dead band is the OSM map, blank only offline) \u00b7 gap: none */";
 ---
 <!doctype html>
 <html lang={lang}>
@@ -24,89 +27,127 @@ const other = altLang(lang);
     <meta name="description" content={description} />
     <link rel="alternate" hreflang={other} href={altHref} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/sentient-300.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta name="theme-color" content="#f6f2ea" />
+    <meta name="theme-color" content="#f1ece4" />
+    <style is:inline set:html={STAMP}></style>
   </head>
-  <body style={accent ? `--accent:${accent}` : undefined}>
-    <header class="top">
-      <div class="wrap bar">
-        <a class="logo" href={`/${lang}/`} aria-label={BRAND.name}>
-          <span class="mark" aria-hidden="true"><i></i><i></i></span>
-          {BRAND.name}
-        </a>
-        <nav aria-label="Main">
-          {properties.map((p) => <a href={`/${lang}/${p.slug}/`}>{p.name}</a>)}
-          <a class="lang" href={altHref} hreflang={other} lang={other}>{other.toUpperCase()}</a>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <header class:list={["nav", { overlay }]}>
+      <div class="container bar">
+        <a class="mark" href={`/${lang}/`} aria-label={`${BRAND.name}, ${t.home}`}>{BRAND.name}</a>
+        <nav aria-label={t.homes}>
+          <ul>
+            {properties.map((p) => <li class="wide"><a href={`/${lang}/${p.slug}/`}>{p.name}</a></li>)}
+            <li><a href={altHref} hreflang={other} lang={other} aria-label={other === "en" ? "English" : "Italiano"}>{other.toUpperCase()}</a></li>
+            <li><a class="btn small" href={bookHref}>{t.book}</a></li>
+          </ul>
         </nav>
       </div>
     </header>
-    <main><slot /></main>
+    <main id="main"><slot /></main>
     <footer class="foot">
-      <div class="wrap cols">
+      <div class="container cols">
+        <p class="sign">{BRAND.name}</p>
         <div>
-          <p class="logo"><span class="mark" aria-hidden="true"><i></i><i></i></span>{BRAND.name}</p>
-          <p class="muted">{BRAND.tagline[lang]}</p>
+          <h2 class="fh">{t.homes}</h2>
+          <ul>
+            {properties.map((p) => <li><a href={`/${lang}/${p.slug}/`}>{p.name}</a>, {p.short[lang]}</li>)}
+          </ul>
         </div>
         <div>
-          <p class="eyebrow">{t.navContact}</p>
-          <p><a href={`mailto:${BRAND.email}`}>{BRAND.email}</a><br /><a href={`tel:${BRAND.phone.replace(/\s/g, "")}`}>{BRAND.phone}</a></p>
+          <h2 class="fh">{t.contact}</h2>
+          <ul>
+            <li><a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></li>
+            <li><a href={`tel:${BRAND.phone.replace(/\s/g, "")}`}>{BRAND.phone}</a></li>
+          </ul>
         </div>
         <div>
-          <p class="eyebrow">{t.navHomes}</p>
-          <p>{properties.map((p) => <><a href={`/${lang}/${p.slug}/`}>{p.name}</a><br /></>)}</p>
-        </div>
-        <div>
-          <p class="eyebrow">Info</p>
-          <p><a href={`/${lang}/privacy/`}>{t.privacy}</a><br /><a href={termsPath(lang)}>{t.terms}</a></p>
+          <h2 class="fh">Info</h2>
+          <ul>
+            <li><a href={`/${lang}/privacy/`}>{t.privacy}</a></li>
+            <li><a class="nw" href={termsPath(lang)}>{t.terms}</a></li>
+          </ul>
         </div>
       </div>
-      <div class="wrap legal">© {new Date().getFullYear()} {BRAND.company}</div>
+      <p class="container legal">{BRAND.company}</p>
     </footer>
   </body>
 </html>
 
 <style>
-  .top {
+  .nav {
     position: sticky;
     top: 0;
-    z-index: 20;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line);
+    z-index: var(--z-sticky-nav);
+    background: color-mix(in oklab, var(--color-paper) 94%, transparent);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
   }
-  .bar { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 1rem; }
-  .logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    font: 500 1.15rem/1 var(--serif);
+  .nav.overlay {
+    position: absolute;
+    inset: 0 0 auto;
+    background: linear-gradient(to bottom, var(--scrim), var(--scrim-0));
+    border-bottom: 0;
+    padding-bottom: var(--space-xl);
+    color: var(--on-photo);
+    transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .nav.overlay .btn { border-color: var(--on-photo); color: var(--on-photo); }
+  .nav.overlay .btn:hover { background: var(--on-photo); color: var(--color-ink); }
+  :global(html.scrolled) .nav.overlay {
+    position: fixed;
+    padding-bottom: 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    background: color-mix(in oklab, var(--color-paper) 94%, transparent);
+    border-color: var(--color-rule);
+    color: var(--color-ink);
+  }
+  :global(html.scrolled) .nav.overlay .btn { border-color: var(--color-ink); color: var(--color-ink); }
+  :global(html.scrolled) .nav.overlay .btn:hover { background: var(--color-ink); color: var(--color-paper); }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: var(--nav-h); gap: var(--space-lg); }
+  .mark {
+    font: var(--serif-small) var(--text-lg) / 1 var(--font-display);
+    letter-spacing: -0.01em;
     text-decoration: none;
-    margin: 0;
+    white-space: nowrap;
   }
-  .mark { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; transform: rotate(-20deg); }
-  .mark i { flex: 1; }
-  .mark i:first-child { background: var(--lake); }
-  .mark i:last-child { background: var(--sea); }
-  nav { display: flex; gap: clamp(0.8rem, 2.5vw, 2rem); align-items: center; font-size: 0.92rem; }
-  nav a { text-decoration: none; }
-  .lang {
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 0.3em 0.7em;
-    font-weight: 600;
-    font-size: 0.78rem;
+  ul { list-style: none; margin: 0; padding: 0; }
+  nav ul { display: flex; align-items: center; gap: var(--space-lg); font-size: var(--text-sm); }
+  nav a:not(.btn) { text-decoration: none; }
+  nav a:not(.btn):hover { text-decoration: underline; text-decoration-color: var(--color-accent); }
+  @media (max-width: 52rem) { .wide { display: none; } }
+  @media (max-width: 40rem) { nav ul { gap: var(--space-md); } .mark { font-size: var(--text-md); } }
+
+  .foot {
+    border-top: var(--rule-head) solid var(--color-ink);
+    padding-block: var(--space-3xl) var(--space-xl);
+    margin-top: var(--section-gap-s);
   }
-  @media (max-width: 640px) {
-    nav a:not(.lang) { display: none; }
+  .cols {
+    display: grid;
+    grid-template-columns: 5fr 3fr 3fr 2fr;
+    gap: var(--space-xl) var(--gap-columns);
   }
-  .foot { background: var(--ink); color: #d9d4c9; padding: 4rem 0 2rem; margin-top: 0; }
-  .foot a { color: #f6f2ea; text-decoration: none; }
-  .foot a:hover { color: var(--sun); }
-  .foot .eyebrow { color: #9aa39f; }
-  .foot .logo { color: #f6f2ea; margin-bottom: 0.8rem; }
-  .cols { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 2rem; }
-  @media (max-width: 800px) { .cols { grid-template-columns: 1fr 1fr; } }
-  .muted { color: #9aa39f; max-width: 30ch; }
-  .legal { border-top: 1px solid #36403d; margin-top: 2.5rem; padding-top: 1.2rem; font-size: 0.8rem; color: #8b938f; }
+  @media (max-width: 60rem) { .cols { grid-template-columns: 1fr 1fr; } .sign { grid-column: 1 / -1; } }
+  .sign { font: var(--display-weight) var(--text-section) / 1.02 var(--font-display); color: var(--color-ink); letter-spacing: var(--tracking-display); max-width: 10ch; }
+  .fh { font: 400 var(--text-sm) / 1.4 var(--font-body); letter-spacing: 0; color: var(--color-muted); margin-bottom: var(--space-sm); }
+  .foot li { padding-block: var(--space-2xs); }
+  .foot a { text-decoration: none; color: var(--color-ink); }
+  .foot a:hover { text-decoration: underline; text-decoration-color: var(--color-accent); }
+  .nw { white-space: nowrap; }
+  .legal { margin-top: var(--space-2xl); font-size: var(--text-sm); color: var(--color-muted); }
+</style>
+
+<script>
+  // La nav sopra la foto prende la carta appena si scorre.
+  const root = document.documentElement;
+  const set = () => root.classList.toggle("scrolled", window.scrollY > 40);
+  set();
+  window.addEventListener("scroll", set, { passive: true });
+</script>
+
+<style is:global>
+  html, body { overflow-x: clip; }
 </style>

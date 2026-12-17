@@ -5,11 +5,10 @@ import { ui, altLang, confirmPath, type Lang } from "../i18n/ui";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = ui[lang];
-const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFailed, code: t.bookingCode, guests: t.guests, total: t.total };
+const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFailed, code: t.bookingCode, guests: t.guests, total: t.total, home: t.home };
 ---
-<Base lang={lang} title={`${t.confirmTitle} — ${BRAND.name}`} altHref={confirmPath(altLang(lang))}>
-  <section class="section wrap confirm" data-lang={lang} data-i18n={JSON.stringify(s)}>
-    <p class="eyebrow">{BRAND.name}</p>
+<Base lang={lang} title={`${t.confirmTitle} ${BRAND.name}`} altHref={confirmPath(altLang(lang))}>
+  <section class="section container confirm" data-lang={lang} data-i18n={JSON.stringify(s)}>
     <h1>{t.confirmTitle}</h1>
     <p class="msg" data-msg aria-live="polite">{t.confirmPending}</p>
     <dl data-details hidden></dl>
@@ -17,11 +16,12 @@ const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFai
   </section>
 </Base>
 <style>
-  .confirm { max-width: 720px; }
-  .msg { font-size: 1.25rem; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 2rem; margin: 2rem 0; padding: 1.5rem 0; border-block: 1px solid var(--line); }
-  dl :global(dt) { color: var(--ink-2); }
-  dl :global(dd) { margin: 0; font-weight: 600; }
+  .confirm { display: grid; gap: var(--space-lg); justify-items: start; padding-top: var(--space-3xl); }
+  .msg { font-size: var(--text-lead); color: var(--color-ink); max-width: 44ch; }
+  dl { display: grid; grid-template-columns: max-content 1fr; width: min(100%, 40rem); margin: var(--space-lg) 0; border-top: var(--rule-head) solid var(--color-ink); }
+  dl :global(dt), dl :global(dd) { padding: var(--space-sm) var(--space-lg) var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); margin: 0; }
+  dl :global(dt) { font-size: var(--text-sm); color: var(--color-muted); }
+  dl :global(dd) { color: var(--color-ink); }
 </style>
 <script>
   const root = document.querySelector<HTMLElement>("[data-i18n]")!;
@@ -38,7 +38,7 @@ const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFai
     if (!r.ok) { msg.textContent = s.failed; return; }
     const b = await r.json();
     dl.hidden = false;
-    dl.innerHTML = [["", b.property], [s.code, b.id.slice(0, 8).toUpperCase()], ["Check-in", b.checkIn], ["Check-out", b.checkOut], [s.guests, b.guests], [s.total, eur(b.total)]]
+    dl.innerHTML = [[s.home, b.property], [s.code, b.id.slice(0, 8).toUpperCase()], ["Check-in", b.checkIn], ["Check-out", b.checkOut], [s.guests, b.guests], [s.total, eur(b.total)]]
       .map(([k, v]) => `<dt>${k}</dt><dd>${String(v).replace(/</g, "&lt;")}</dd>`).join("");
     if (b.status === "paid") msg.textContent = s.paid;
     else if (b.status === "hold" && tries++ < 20) setTimeout(poll, 2000); // attesa webhook Stripe

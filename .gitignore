@@ -4,3 +4,4 @@ dist/
 .dev.vars
 site/.astro/
 .DS_Store
+.hallmark/shots/
