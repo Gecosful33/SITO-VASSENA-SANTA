@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import Photo from "../../components/Photo.astro";
+import Gallery from "../../components/Gallery.astro";
 import BookingWidget from "../../components/BookingWidget.astro";
 import { BRAND } from "../../config/brand";
 import { properties, type Property } from "../../data/properties";
@@ -14,7 +15,6 @@ const { p } = Astro.props as { p: Property };
 const t = ui[lang];
 const d = 0.012;
 const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p.map.lat + d}`;
-const rest = p.photos.map((_, i) => i).slice(1);
 ---
 <Base
   lang={lang}
@@ -54,13 +54,7 @@ const rest = p.photos.map((_, i) => i).slice(1);
     </div>
   </section>
 
-  <section class="gallery" aria-label={t.gallery}>
-    <ul class="rail" tabindex="0" aria-label={t.gallery}>
-      {rest.map((i) => (
-        <li><Photo p={p} i={i} lang={lang} ratio="3 / 2" caption sizes="(min-width: 60rem) 40vw, 85vw" /></li>
-      ))}
-    </ul>
-  </section>
+  <Gallery p={p} lang={lang} />
 
   <section class="inside section" aria-labelledby="h-inside">
     <div class="container inside-grid">
@@ -122,24 +116,6 @@ const rest = p.photos.map((_, i) => i).slice(1);
   .spec dd { margin: 0; color: var(--color-ink); }
   @media (max-width: 60rem) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); } }
 
-  .rail {
-    list-style: none;
-    margin: 0;
-    padding: 0 var(--gutter) var(--space-md);
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
-    gap: var(--gap-columns);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--gutter);
-    max-width: 1920px;
-    margin-inline: auto;
-  }
-  .rail li { scroll-snap-align: start; align-self: end; }
-  .rail li:first-child { width: clamp(20rem, 52vw, 48rem); }
-  .rail li:not(:first-child) { width: clamp(16rem, 30vw, 28rem); }
-  .rail:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
   .inside-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-3xl); }
   .inside-grid h2 { margin-bottom: var(--space-xl); }
