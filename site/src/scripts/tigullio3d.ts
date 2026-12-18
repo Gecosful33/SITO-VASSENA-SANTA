@@ -25,7 +25,7 @@ const WALLS: Wall[] = [
   // perimetro: lato poggiolo, testata, risega del ripostiglio, lato terrazzo
   { r: [1.0, 1.24, 14.89, 1.58], ext: 5, o: [
     { a: 2.05, b: 3.5, kind: "window", sill: 0.9 },
-    { a: 4.1, b: 5.54, kind: "window", sill: 0.95 },
+    { a: 4.1, b: 5.54, kind: "glassdoor" }, // portafinestra della cucina sul poggiolo
     { a: 7.62, b: 9.0, kind: "window", sill: 1.1 },
     { a: 9.9, b: 10.69, kind: "window", sill: 1.1 },
     { a: 11.55, b: 13.0, kind: "window", sill: 0.9 },
@@ -57,7 +57,7 @@ const WALLS: Wall[] = [
 // Pavimenti: marmo verde in soggiorno, disimpegno e camere; gres chiaro in cucina e nei bagni.
 const LIVING: [number, number][] = [[1.08, 1.58], [6.22, 1.58], [6.22, 7.92], [3.05, 7.92], [3.05, 5.4], [0.95, 5.4], [0.95, 4.3], [0.36, 3.6]];
 const MARBLE: Rect[] = [[6.22, 3.63, 10.98, 4.84], [6.53, 4.84, 9.45, 7.92], [9.91, 4.84, 13.54, 7.92], [10.98, 1.58, 14.53, 4.75], [13.54, 4.84, 14.53, 6.05]];
-const TILES: Rect[] = [[4.3, 1.58, 7.18, 3.63], [7.29, 1.58, 9.05, 3.63], [9.2, 1.58, 10.89, 3.63]];
+const TILES: Rect[] = [[3.75, 1.58, 7.18, 3.63], [7.29, 1.58, 9.05, 3.63], [9.2, 1.58, 10.89, 3.63]];
 const TERRACE: Rect = [2.98, 8.28, 13.87, 10.28];
 const POGGIOLO: [number, number][] = [[1.08, 1.24], [6.55, 1.24], [6.55, 0.05], [1.85, 0.05]];
 
@@ -70,10 +70,10 @@ export const LABELS: Label[] = [
   { at: [8.15, 2.8, 1.3], kind: "bath", views: IN, it: ["Bagno 1", "vasca"], en: ["Bathroom 1", "bathtub"] },
   { at: [10.0, 2.8, 1.3], kind: "bath", views: IN, it: ["Bagno 2", "doccia"], en: ["Bathroom 2", "shower"] },
   { at: [4.65, 6.3, 1.4], kind: "room", views: IN, it: ["Soggiorno", "divano e TV"], en: ["Living room", "sofa and TV"] },
-  { at: [2.55, 3.15, 1.4], kind: "room", views: IN, it: ["Pranzo", "tavolo per 4"], en: ["Dining", "table for 4"] },
-  { at: [5.95, 2.75, 1.5], kind: "room", views: IN, it: ["Cucina", "a vista, con penisola"], en: ["Kitchen", "open plan, with peninsula"] },
+  { at: [2.4, 3.15, 1.4], kind: "room", views: IN, it: ["Pranzo", "tavolo per 4"], en: ["Dining", "table for 4"] },
+  { at: [5.75, 2.2, 1.5], kind: "room", views: IN, it: ["Cucina", "a vista, con penisola"], en: ["Kitchen", "open plan, with peninsula"] },
   { at: [9.0, 9.35, 0.9], kind: "room", views: OUT, it: ["Terrazzo", "pergola, pranzo per 6, sdraio"], en: ["Terrace", "pergola, dining for 6, loungers"] },
-  { at: [5.0, 0.5, 1.2], kind: "room", views: IN, it: ["Poggiolo", "vista sulla collina"], en: ["Balcony", "hill view"] },
+  { at: [3.2, 0.55, 1.2], kind: "room", views: IN, it: ["Poggiolo", "dalla cucina · vista collina"], en: ["Balcony", "off the kitchen · hill view"] },
   { at: [-0.5, 2.6, 0.9], kind: "out", views: IN, it: ["Ingresso"], en: ["Entrance"] },
   { at: [8, -108, hillAt(8, -108) + 9], kind: "room", views: ["home", "hill"], it: ["Collina di Nozarego"], en: ["Nozarego hill"] },
   { at: [7.5, 5, 2.4], kind: "room", views: ["hill", "terrace"], it: ["Casa Tigullio", "quinto piano"], en: ["Casa Tigullio", "fifth floor"] },
@@ -363,14 +363,15 @@ export function mountTigullio(stage: HTMLElement, lang: Lang): Viewer<ViewName> 
   bureau.position.set(1.07, TALL / 2, 2.36); bureau.rotation.y = -Math.atan2(B[1] - A[1], B[0] - A[0]);
   add(bureau);
   // Pranzo: tavolo tondo in mogano con quattro sedie, davanti alla finestra sulla collina.
-  disc(2.65, 2.9, 0.6, 0.72, 0.76, M.wood); disc(2.65, 2.9, 0.09, 0.05, 0.72, M.woodDark); disc(2.65, 2.9, 0.32, 0, 0.05, M.woodDark);
-  chair(2.43, 1.86, "n", M.wood, M.ochre); chair(2.43, 3.5, "s", M.wood, M.ochre); chair(1.63, 2.68, "w", M.wood, M.ochre); chair(3.23, 2.68, "e", M.wood, M.ochre);
-  disc(2.65, 2.9, 0.12, 0.76, 0.8, M.leafDark);
-  // Cucina a vista: penisola a L verso il pranzo, basi con piano cottura e lavello sulla parete di fondo.
+  disc(2.5, 2.9, 0.56, 0.72, 0.76, M.wood); disc(2.5, 2.9, 0.09, 0.05, 0.72, M.woodDark); disc(2.5, 2.9, 0.32, 0, 0.05, M.woodDark);
+  chair(2.28, 1.92, "n", M.wood, M.ochre); chair(2.28, 3.44, "s", M.wood, M.ochre); chair(1.54, 2.68, "w", M.wood, M.ochre); chair(3.02, 2.68, "e", M.wood, M.ochre);
+  disc(2.5, 2.9, 0.12, 0.76, 0.8, M.leafDark);
+  // Cucina a vista: penisola a L (lato lungo dal muro delle finestre, ritorno verso la parete di fondo) che lascia
+  // libera la portafinestra sul poggiolo; basi con piano cottura e lavello sulla parete di fondo.
   const base = (x0: number, y0: number, x1: number, y1: number) => { box(x0, y0, x1, y1, 0, 0.88, M.white); box(x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02, 0.88, 0.92, M.counter); };
-  base(4.3, 1.6, 4.95, 3.55); base(4.95, 1.6, 5.9, 2.22); base(6.55, 1.6, 7.18, 3.61);
+  base(3.75, 1.6, 4.4, 3.55); base(4.4, 2.93, 5.6, 3.55); base(6.55, 1.6, 7.18, 3.61);
   box(6.65, 1.85, 7.1, 2.45, 0.92, 0.928, M.dark); box(6.68, 2.8, 7.1, 3.3, 0.92, 0.928, M.steel);
-  box(5.5, 1.72, 5.68, 1.98, 0.92, 1.16, M.red); // la macchina del caffè
+  box(3.98, 1.72, 4.16, 1.98, 0.92, 1.16, M.red); // la macchina del caffè
   // Disimpegno: cassettone.
   box(6.7, 4.4, 7.6, 4.72, 0, 0.8, M.woodDark, 0.02);
 
