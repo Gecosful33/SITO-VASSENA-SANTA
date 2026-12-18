@@ -14,8 +14,8 @@ const QUAY = -5.7;
 
 /** Confine del lotto (semplificato a poligono convesso), in senso orario visto dall'alto. */
 const LOT: [number, number][] = [[-0.9, 17.7], [-8.2, -40.5], [21.6, -41.4], [25.6, -31], [27.4, 19.3]];
-/** Darsena privata, davanti alla metà nord della casa. */
-const DOCK = { x0: 0.2, x1: 7.0, y0: -42.5, y1: -33 };
+/** Darsena privata, dal confine nord fino a metà della fascia a lago. */
+const DOCK = { x0: -7.3, x1: 7.0, y0: -42.5, y1: -33 }; // larga fino al confine nord del prato
 /** Spiaggetta all'estremo sud della fascia a lago, sul confine con la darsena del vicino. */
 const BEACH = { x0: 18.0, x1: 23, y0: -43, y1: -36.6 };
 
@@ -40,12 +40,12 @@ export function groundAt(x: number, y: number): number {
 export interface SiteLabel { at: [number, number, number]; it: [string, string?]; en: [string, string?] }
 export const SITE_LABELS: SiteLabel[] = [
   { at: [7.7, 3.0, 2.2], it: ["Villa Franca", "appartamento al piano primo"], en: ["Villa Franca", "first-floor apartment"] },
-  { at: [3.6, -37.6, -4.4], it: ["Darsena privata"], en: ["Private boat dock"] },
+  { at: [2.6, -39.6, -4.6], it: ["Darsena privata"], en: ["Private boat dock"] },
   { at: [12.6, -35.2, -3.0], it: ["Solarium", "sdraio e ombrellone"], en: ["Sun deck", "loungers and parasol"] },
   { at: [20.6, -36.0, -3.9], it: ["Spiaggetta privata", "kayak e SUP"], en: ["Private beach", "kayaks and SUP"] },
   { at: [0.3, -27.6, -2.4], it: ["Pranzo all’aperto", "all’ombra degli alberi"], en: ["Outdoor dining", "in the shade of the trees"] },
-  { at: [5.2, -21.4, -3.6], it: ["Ping pong"], en: ["Table tennis"] },
-  { at: [16.5, -24.5, -4.4], it: ["Prato", "fino al lago"], en: ["Lawn", "down to the lake"] },
+  { at: [21.6, -22.4, -3.4], it: ["Ping pong"], en: ["Table tennis"] },
+  { at: [13.5, -25.5, -4.4], it: ["Prato", "fino al lago"], en: ["Lawn", "down to the lake"] },
   { at: [13.9, -13.1, 6.2], it: ["Faggi rossi"], en: ["Copper beeches"] },
   { at: [22.6, 12.6, -1.6], it: ["Parcheggio", "alla quota della casa"], en: ["Parking", "level with the house"] },
   { at: [30.4, 13.5, -1.0], it: ["Discesa dalla strada", "fino al cancello"], en: ["Driveway from the road", "down to the gate"] },
@@ -151,12 +151,15 @@ export function buildSite(root: THREE.Group) {
   // --- darsena privata: bacino chiuso da muri, con la barca all'ormeggio
   const top = QUAY + 0.25, t = 0.45;
   box(DOCK.x0 - t, DOCK.y0, DOCK.x0, DOCK.y1 + t, BASE, top, M.stone); box(DOCK.x1, DOCK.y0, DOCK.x1 + t, DOCK.y1 + t, BASE, top, M.stone);
-  box(DOCK.x0, DOCK.y1, DOCK.x1, DOCK.y1 + t, BASE, top, M.stone); box(DOCK.x0, DOCK.y0, DOCK.x0 + 2.2, DOCK.y0 + t, BASE, top, M.stone);
+  box(DOCK.x0, DOCK.y1, DOCK.x1, DOCK.y1 + t, BASE, top, M.stone); box(DOCK.x0, DOCK.y0, DOCK.x0 + 6.5, DOCK.y0 + t, BASE, top, M.stone);
   box(DOCK.x1 + t, -41.2, DOCK.x1 + 1.6, -34, QUAY - 0.3, top - 0.1, M.white); // banchina chiara accanto al bacino
+  // barca a vela all'ormeggio (non a disposizione degli ospiti)
   const boat = new THREE.Group();
-  const bh = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 3.4, 6, 14), M.white); bh.scale.set(1, 0.5, 1); bh.rotation.x = Math.PI / 2;
-  const deckB = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 3.2), M.wood); deckB.position.y = 0.42;
-  boat.add(bh, deckB); boat.position.set(4.6, WATER + 0.25, -36.4); boat.rotation.y = 0.12;
+  const bh = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 4.6, 6, 14), M.white); bh.scale.set(1, 0.5, 1); bh.rotation.x = Math.PI / 2;
+  const deckB = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 4.2), M.wood); deckB.position.y = 0.42;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 7.5, 10), M.steel); mast.position.set(0, 4.2, -0.6);
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), M.linen); boom.rotation.x = Math.PI / 2; boom.position.set(0, 1.3, 0.8);
+  boat.add(bh, deckB, mast, boom); boat.position.set(-0.4, WATER + 0.25, -37.2); boat.rotation.y = 0.12;
   add(boat);
 
   // --- solarium sulla fascia a lago: lastricato, tre sdraio, ombrellone a braccio, blocco e scaletta
@@ -258,12 +261,12 @@ export function buildSite(root: THREE.Group) {
   const bench = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.17, 6, 28), M.wood);
   bench.scale.set(1, 1, 0.35); bench.rotation.x = Math.PI / 2; bench.position.set(tx, groundAt(tx, ty) + 0.44, ty); add(bench);
   cyl(tx, ty, 1.9, 0.05, 2.25, 2.75, M.canopy, 8);
-  // barbecue in muratura, sul prato vicino al muro di sponda
-  onGround(8.9, -30.6, 9.9, -29.9, 0, 0.9, M.white); onGround(8.9, -30.6, 9.9, -30.5, 0.9, 1.35, M.white); onGround(9.0, -30.5, 9.8, -30.0, 0.9, 0.94, M.dark);
-  // ping pong, sulle pietre davanti al faggio
-  onGround(3.6, -23.0, 7.0, -20.0, -0.2, 0.04, M.flag);
-  onGround(3.9, -22.2, 6.64, -20.67, 0.72, 0.78, M.blue); onGround(5.25, -22.28, 5.29, -20.6, 0.78, 0.93, M.dark);
-  for (const [x, y] of [[4.2, -22.0], [6.3, -22.0], [4.2, -20.9], [6.3, -20.9]]) onGround(x, y, x + 0.05, y + 0.05, 0, 0.72, M.steel);
+  // barbecue in muratura, sul prato accanto alla zona pranzo, appena sopra la darsena
+  onGround(3.9, -30.6, 4.9, -29.9, 0, 0.9, M.white); onGround(3.9, -30.6, 4.9, -30.5, 0.9, 1.35, M.white); onGround(4.0, -30.5, 4.8, -30.0, 0.9, 0.94, M.dark);
+  // ping pong, sul lato sud del prato, sulle pietre davanti al faggio
+  onGround(20.0, -24.1, 23.4, -21.1, -0.2, 0.04, M.flag);
+  onGround(20.3, -23.3, 23.04, -21.77, 0.72, 0.78, M.blue); onGround(21.65, -23.38, 21.69, -21.7, 0.78, 0.93, M.dark);
+  for (const [x, y] of [[20.6, -23.1], [22.7, -23.1], [20.6, -22.0], [22.7, -22.0]]) onGround(x, y, x + 0.05, y + 0.05, 0, 0.72, M.steel);
 
   return { veg };
 }
