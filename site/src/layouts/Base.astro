@@ -75,7 +75,7 @@ const STAMP = "/* Hallmark \u00b7 shape: Marquee Hero (home), Photographic (home
           <h2 class="fh">{t.contact}</h2>
           <ul>
             <li><a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></li>
-            <li><a href={`tel:${BRAND.phone.replace(/\s/g, "")}`}>{BRAND.phone}</a></li>
+            <li><a href={BRAND.googleVillaFranca} target="_blank" rel="noopener">{lang === "it" ? "Villa Franca su Google" : "Villa Franca on Google"}</a></li>
           </ul>
         </div>
         <div>
@@ -86,7 +86,7 @@ const STAMP = "/* Hallmark \u00b7 shape: Marquee Hero (home), Photographic (home
           </ul>
         </div>
       </div>
-      <p class="container legal">{BRAND.company}</p>
+      <p class="container legal">{properties.map((p, i) => <>{i > 0 && " · "}{`CIN ${p.name}: ${p.cin}`}</>)}</p>
     </footer>
   </body>
 </html>
