@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:migrate:local": "wrangler d1 migrations apply vacanze-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply vacanze-db --remote",
-    "deploy": "npm run build && wrangler deploy",
-    "deploy:kv": "node scripts/deploy-kv.mjs",
+    "deploy": "node scripts/check-deploy-base.mjs && npm run build && wrangler deploy",
+    "deploy:kv": "node scripts/check-deploy-base.mjs && node scripts/deploy-kv.mjs",
     "render:3d": "npm run build && node scripts/render-3d.mjs"
   },
   "dependencies": {

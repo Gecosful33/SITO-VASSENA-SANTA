@@ -191,7 +191,11 @@ app.post("/api/stripe/webhook", async (c) => {
   const bookingId = session.client_reference_id;
   if (!bookingId) return c.text("ignored");
 
-  if (event.type === "checkout.session.completed" && session.payment_status === "paid") {
+  // Carta: "completed" con payment_status "paid". Metodi asincroni (es. SEPA): arriva poi "async_payment_succeeded".
+  const paid =
+    (event.type === "checkout.session.completed" && session.payment_status === "paid") ||
+    event.type === "checkout.session.async_payment_succeeded";
+  if (paid) {
     const b = await getBooking(c.env.DB, bookingId);
     if (!b || b.status === "paid") return c.text("ok"); // idempotenza
     // Se l'hold era scaduto, controlla che nel frattempo nessuno abbia occupato le date.
@@ -211,6 +215,13 @@ app.post("/api/stripe/webhook", async (c) => {
       .run();
     const prop = (await listProperties(c.env.DB)).find((p) => p.id === b.property_id)!;
     c.executionCtx.waitUntil(sendBookingConfirmed(c.env, { ...b, status: "paid" }, prop));
+  } else if (event.type === "checkout.session.async_payment_failed") {
+    await c.env.DB.prepare("UPDATE bookings SET status = 'expired' WHERE id = ? AND status = 'hold'")
+      .bind(bookingId)
+      .run();
+    c.executionCtx.waitUntil(
+      sendHostAlert(c.env, "Pagamento non riuscito", `Il pagamento asincrono della prenotazione ${bookingId} non è andato a buon fine: date liberate.`),
+    );
   } else if (event.type === "checkout.session.expired") {
     await c.env.DB.prepare("UPDATE bookings SET status = 'expired' WHERE id = ? AND status = 'hold'")
       .bind(bookingId)
