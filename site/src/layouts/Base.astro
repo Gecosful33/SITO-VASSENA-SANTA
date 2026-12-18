@@ -15,6 +15,12 @@ interface Props {
 const { lang, title, description = BRAND.tagline[lang], altHref, bookHref = `/${lang}/#case`, overlay = false } = Astro.props;
 const t = ui[lang];
 const other = altLang(lang);
+// URL assoluti sul dominio canonico (astro.config: site). La 404 non ha canonical.
+const abs = (path: string) => new URL(path, Astro.site).href;
+const isNotFound = Astro.url.pathname.startsWith("/404");
+const canonical = abs(Astro.url.pathname);
+// x-default: la versione inglese, per chi non rientra in nessuna delle due lingue.
+const defaultHref = lang === "en" ? canonical : abs(altHref);
 // Il timbro Hallmark resta leggibile anche nel CSS compilato (Vite elimina i commenti).
 const STAMP = "/* Hallmark \u00b7 shape: Marquee Hero (home), Photographic (homes) \u00b7 genre: editorial \u00b7 theme: Atelier (deal 1/3, seed two-holiday-homes-lakeside-e70d\u00b7294b682a\u00b72026-12-17\u00b7r0) \u00b7 redesign: full \u00b7 draw: c8510a \u00b7 job: book\n * hero: Poster (/), Poster (/[lang]/[slug]/), Banner (legal, confirm) \u00b7 nav: edge-aligned, wordmark and Prenota, sticky \u00b7 footer: index columns \u00b7 imagery: photographs, the owner's own 15, warm \u00b7 signature: the next free nights of each home, read live from the calendar, as buttons that open the home with those dates chosen\n * axes: light/roman-serif/cool \u00b7 posture: restrained \u00b7 contrast: pass \u00b7 fold: pass \u00b7 v2.0.0 */\n/* Hallmark \u00b7 pre-emit critique: P4 H4 E4 S5 R4 V4 \u00b7 weakest: P, a booking site argues little; the statement says the one thing a guest could disagree with (the portal fee) instead of a three-up of reasons */\n/* Hallmark \u00b7 dropped \"Perch\u00e9 prenotare sul sito\" three-up \u00b7 3 and 8 name the three equal tiles; the price argument survives as the statement */\n/* Hallmark \u00b7 dismissed 40 \u00b7 hero and nav text sit on the dark end of the scrim gradient; the 1.08 reading samples the transparent end above the photo, not behind the letters */\n/* Hallmark \u00b7 dismissed 28a \u00b7 the lazy image is the first gallery tile, two screens below the fold; the LCP is the hero photograph, loaded eager with fetchpriority high */\n/* Hallmark \u00b7 answered F-theme \u00b7 the heroes stay full-bleed Poster prints: the draw dealt Poster and the owner asked for sober luxury led by their own photographs; Atelier carries the paper, Sentient heads and ruled stock below the fold */\n/* Hallmark \u00b7 finish-review: subagent \u00b7 8 findings \u00b7 6 resolved 2 answered (theme in hero; dead band is the OSM map, blank only offline) \u00b7 gap: none */";
 ---
@@ -25,7 +31,15 @@ const STAMP = "/* Hallmark \u00b7 shape: Marquee Hero (home), Photographic (home
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="alternate" hreflang={other} href={altHref} />
+    {isNotFound ? <meta name="robots" content="noindex" /> : (
+      <>
+        <link rel="canonical" href={canonical} />
+        <link rel="alternate" hreflang={lang} href={canonical} />
+        <link rel="alternate" hreflang={other} href={abs(altHref)} />
+        <link rel="alternate" hreflang="x-default" href={defaultHref} />
+        <meta property="og:url" content={canonical} />
+      </>
+    )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/sentient-300.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:title" content={title} />
