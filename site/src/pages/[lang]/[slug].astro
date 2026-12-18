@@ -57,7 +57,7 @@ const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p
 
   <Gallery p={p} lang={lang} />
 
-  {p.slug === "villa-franca" && <FloorPlan3D lang={lang} />}
+  <FloorPlan3D lang={lang} slug={p.slug as "villa-franca" | "tigullio"} />
 
   <section class="inside section" aria-labelledby="h-inside">
     <div class="container inside-grid">

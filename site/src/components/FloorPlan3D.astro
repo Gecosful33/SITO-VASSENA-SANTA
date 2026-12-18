@@ -1,49 +1,92 @@
 ---
-// Pianta 3D di Villa Franca: immagine statica finché l'ospite non chiede il modello,
+// Pianta 3D di una casa: immagine statica finché l'ospite non chiede il modello,
 // poi three.js viene caricato a richiesta (non pesa sul primo caricamento della pagina).
 import type { Lang } from "../i18n/ui";
 
-interface Props { lang: Lang }
-const { lang } = Astro.props;
-const s = {
-  it: {
-    head: "La casa in 3D", sub: "Piano primo · 3 camere · 4 letti · 2 bagni · giardino sul lago",
-    open: "Esplora in 3D", loading: "Carico il modello…", hint: "Trascina per ruotare, pizzica o usa la rotella per lo zoom.",
-    alt: "Vista tridimensionale dall’alto di Villa Franca: zona giorno con vetrata sul lago, tre camere e due bagni",
-    views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", lake: "Dal lago", garden: "Giardino e lago" }, viewsLegend: "Punto di vista",
-    rooms: [
-      ["Camera 1", "due letti singoli, portafinestra sulla terrazza vista lago"],
-      ["Camera 2", "letto matrimoniale, portafinestra sul balcone"],
-      ["Camera 3", "letto matrimoniale, scrivania"],
-      ["Bagno 1", "vasca, accanto alla camera 1"],
-      ["Bagno 2", "doccia e lavatrice, fra le camere 2 e 3"],
-      ["Zona giorno", "soggiorno, pranzo per sei e cucina in un unico ambiente con vetrata sul lago"],
-      ["Giardino", "prato fino al lago, due faggi rossi, pranzo all’aperto all’ombra, barbecue e ping pong"],
-      ["Lago", "solarium, spiaggetta privata con kayak e SUP, scaletta per il bagno, darsena"],
-      ["Arrivo", "discesa dalla strada fino al cancello, parcheggio alla quota della casa, scala esterna fino all’ingresso"],
-    ],
-    note: "Modello ricostruito dalla pianta e dalla planimetria di progetto; arredi, alberi e quote del terreno sono indicativi.",
-  },
-  en: {
-    head: "The house in 3D", sub: "First floor · 3 bedrooms · 4 beds · 2 bathrooms · lakeside garden",
-    open: "Explore in 3D", loading: "Loading the model…", hint: "Drag to rotate, pinch or scroll to zoom.",
-    alt: "Three-dimensional view from above of Villa Franca: living area with lake-facing windows, three bedrooms and two bathrooms",
-    views: { home: "Overview", top: "From above", beds: "Bedrooms", lake: "From the lake", garden: "Garden and lake" }, viewsLegend: "Viewpoint",
-    rooms: [
-      ["Bedroom 1", "two single beds, French door onto the lake-view terrace"],
-      ["Bedroom 2", "double bed, French door onto the balcony"],
-      ["Bedroom 3", "double bed, desk"],
-      ["Bathroom 1", "bathtub, next to bedroom 1"],
-      ["Bathroom 2", "shower and washing machine, between bedrooms 2 and 3"],
-      ["Living area", "sitting room, dining for six and kitchen in one space with lake-facing windows"],
-      ["Garden", "lawn down to the lake, two copper beeches, shaded outdoor dining, barbecue and table tennis"],
-      ["Lake", "sun deck, small private beach with kayaks and SUP, ladder into the water, boat dock"],
-      ["Arrival", "driveway down from the road to the gate, parking level with the house, outdoor stairs to the entrance"],
-    ],
-    note: "Model rebuilt from the architect’s floor and site plans; furnishings, trees and ground levels are indicative.",
-  },
+interface Props { lang: Lang; slug: "villa-franca" | "tigullio" }
+const { lang, slug } = Astro.props;
+const common = {
+  it: { open: "Esplora in 3D", loading: "Carico il modello…", hint: "Trascina per ruotare, pizzica o usa la rotella per lo zoom.", viewsLegend: "Punto di vista" },
+  en: { open: "Explore in 3D", loading: "Loading the model…", hint: "Drag to rotate, pinch or scroll to zoom.", viewsLegend: "Viewpoint" },
 }[lang];
-const poster = `/img/villa-franca/3d/panoramica-${lang}`;
+const models = {
+  "villa-franca": {
+    dir: "villa-franca",
+    it: {
+      head: "La casa in 3D", sub: "Piano primo · 3 camere · 4 letti · 2 bagni · giardino sul lago",
+      alt: "Vista tridimensionale dall’alto di Villa Franca: zona giorno con vetrata sul lago, tre camere e due bagni",
+      views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", lake: "Dal lago", garden: "Giardino e lago" },
+      rooms: [
+        ["Camera 1", "due letti singoli, portafinestra sulla terrazza vista lago"],
+        ["Camera 2", "letto matrimoniale, portafinestra sul balcone"],
+        ["Camera 3", "letto matrimoniale, scrivania"],
+        ["Bagno 1", "vasca, accanto alla camera 1"],
+        ["Bagno 2", "doccia e lavatrice, fra le camere 2 e 3"],
+        ["Zona giorno", "soggiorno, pranzo per sei e cucina in un unico ambiente con vetrata sul lago"],
+        ["Giardino", "prato fino al lago, due faggi rossi, pranzo all’aperto all’ombra, barbecue e ping pong"],
+        ["Lago", "solarium, spiaggetta privata con kayak e SUP, scaletta per il bagno, darsena"],
+        ["Arrivo", "discesa dalla strada fino al cancello, parcheggio alla quota della casa, scala esterna fino all’ingresso"],
+      ],
+      note: "Modello ricostruito dalla pianta e dalla planimetria di progetto; arredi, alberi e quote del terreno sono indicativi.",
+    },
+    en: {
+      head: "The house in 3D", sub: "First floor · 3 bedrooms · 4 beds · 2 bathrooms · lakeside garden",
+      alt: "Three-dimensional view from above of Villa Franca: living area with lake-facing windows, three bedrooms and two bathrooms",
+      views: { home: "Overview", top: "From above", beds: "Bedrooms", lake: "From the lake", garden: "Garden and lake" },
+      rooms: [
+        ["Bedroom 1", "two single beds, French door onto the lake-view terrace"],
+        ["Bedroom 2", "double bed, French door onto the balcony"],
+        ["Bedroom 3", "double bed, desk"],
+        ["Bathroom 1", "bathtub, next to bedroom 1"],
+        ["Bathroom 2", "shower and washing machine, between bedrooms 2 and 3"],
+        ["Living area", "sitting room, dining for six and kitchen in one space with lake-facing windows"],
+        ["Garden", "lawn down to the lake, two copper beeches, shaded outdoor dining, barbecue and table tennis"],
+        ["Lake", "sun deck, small private beach with kayaks and SUP, ladder into the water, boat dock"],
+        ["Arrival", "driveway down from the road to the gate, parking level with the house, outdoor stairs to the entrance"],
+      ],
+      note: "Model rebuilt from the architect’s floor and site plans; furnishings, trees and ground levels are indicative.",
+    },
+  },
+  tigullio: {
+    dir: "tigullio",
+    it: {
+      head: "La casa in 3D", sub: "Quinto piano con ascensore · 3 camere · 4 letti · 2 bagni · terrazzo e poggiolo",
+      alt: "Vista tridimensionale di Casa Tigullio: soggiorno con cucina a vista, tre camere, due bagni, il terrazzo con la pergola e, dietro la casa, la collina di Nozarego",
+      views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", terrace: "Terrazzo", hill: "Collina di Nozarego" },
+      rooms: [
+        ["Camera 1", "letto matrimoniale, armadio a muro, portafinestra sul terrazzo"],
+        ["Camera 2", "letto matrimoniale, scrittoio, ripostiglio, portafinestra sul terrazzo"],
+        ["Camera 3", "due letti singoli, finestra verso la collina"],
+        ["Bagno 1", "doccia in cristallo, finestra; accanto alla cucina"],
+        ["Bagno 2", "vasca sotto la finestra; accanto alla camera 3"],
+        ["Zona giorno", "soggiorno, pranzo per quattro e cucina a vista con penisola in un unico ambiente, pavimento in marmo verde"],
+        ["Terrazzo", "circa 22 m² in cotto: pergola con tavolo per sei, sdraio, vasi; ci si esce dal soggiorno e dalle due camere matrimoniali"],
+        ["Poggiolo", "sul lato opposto, verso la collina di Nozarego: ci si esce dalla portafinestra della cucina"],
+        ["Collina di Nozarego", "il versante di ulivi, pini e ville che sale dietro la casa, verso Portofino"],
+      ],
+      note: "Modello ricostruito dalla planimetria catastale in scala 1:100; arredi, edifici vicini e collina sono indicativi e ravvicinati come in un plastico.",
+    },
+    en: {
+      head: "The apartment in 3D", sub: "Fifth floor with lift · 3 bedrooms · 4 beds · 2 bathrooms · terrace and balcony",
+      alt: "Three-dimensional view of Casa Tigullio: living room with open kitchen, three bedrooms, two bathrooms, the terrace with its pergola and, behind the house, the Nozarego hill",
+      views: { home: "Overview", top: "From above", beds: "Bedrooms", terrace: "Terrace", hill: "Nozarego hill" },
+      rooms: [
+        ["Bedroom 1", "double bed, built-in wardrobe, French door onto the terrace"],
+        ["Bedroom 2", "double bed, desk, storage room, French door onto the terrace"],
+        ["Bedroom 3", "two single beds, window towards the hill"],
+        ["Bathroom 1", "glass shower, window; next to the kitchen"],
+        ["Bathroom 2", "bathtub under the window; next to bedroom 3"],
+        ["Living area", "sitting room, dining for four and open kitchen with peninsula in one space, green marble floor"],
+        ["Terrace", "about 22 m² in terracotta: pergola with a table for six, loungers, planters; reached from the living room and both double bedrooms"],
+        ["Balcony", "on the opposite side, facing the Nozarego hill: reached through the kitchen’s French door"],
+        ["Nozarego hill", "the slope of olive trees, pines and villas rising behind the house, towards Portofino"],
+      ],
+      note: "Model rebuilt from the 1:100 cadastral floor plan; furnishings, neighbouring buildings and the hill are indicative and drawn closer, as in a scale model.",
+    },
+  },
+}[slug];
+const s = { ...common, ...models[lang] };
+const poster = `/img/${models.dir}/3d/panoramica-${lang}`;
 ---
 <section class="plan3d section" aria-labelledby="h-3d">
   <div class="container">
@@ -52,7 +95,7 @@ const poster = `/img/villa-franca/3d/panoramica-${lang}`;
       <p class="p3-sub">{s.sub}</p>
     </div>
 
-    <div class="p3-stage" data-v3d data-lang={lang} data-loading={s.loading}>
+    <div class="p3-stage" data-v3d data-model={slug} data-lang={lang} data-loading={s.loading}>
       <img class="p3-poster" src={`${poster}-s.jpg`} srcset={`${poster}-s.jpg 1200w, ${poster}.jpg 2400w`} sizes="(min-width: 1440px) 1312px, 100vw" width="2400" height="1500" alt={s.alt} loading="lazy" decoding="async" />
       <button class="btn p3-open" type="button">{s.open}</button>
       <fieldset class="p3-views" hidden>
@@ -72,26 +115,28 @@ const poster = `/img/villa-franca/3d/panoramica-${lang}`;
 </section>
 
 <script>
-  import type { ViewName, Viewer } from "../scripts/villa3d";
+  import type { Viewer } from "../scripts/villa3d";
 
   for (const stage of document.querySelectorAll<HTMLElement>("[data-v3d]")) {
     const open = stage.querySelector<HTMLButtonElement>(".p3-open")!;
     const views = stage.querySelector<HTMLFieldSetElement>(".p3-views")!;
     const hint = stage.parentElement!.querySelector<HTMLElement>(".p3-hint")!;
-    let viewer: Viewer | undefined;
+    let viewer: Viewer<string> | undefined;
     open.addEventListener("click", async () => {
       const label = open.textContent;
       open.disabled = true;
       open.textContent = stage.dataset.loading!;
       try {
-        const { mountVilla } = await import("../scripts/villa3d");
-        viewer = mountVilla(stage, stage.dataset.lang as "it" | "en");
+        const lang = stage.dataset.lang as "it" | "en";
+        viewer = (stage.dataset.model === "tigullio"
+          ? (await import("../scripts/tigullio3d")).mountTigullio(stage, lang)
+          : (await import("../scripts/villa3d")).mountVilla(stage, lang)) as Viewer<string>;
         await viewer.ready;
         stage.classList.add("is-live");
         views.hidden = false;
         hint.hidden = false;
         open.remove();
-        (window as unknown as { __v3d?: Viewer }).__v3d = viewer;
+        (window as unknown as { __v3d?: Viewer<string> }).__v3d = viewer;
       } catch {
         // WebGL non disponibile: resta l'immagine.
         open.disabled = false;
@@ -100,7 +145,7 @@ const poster = `/img/villa-franca/3d/panoramica-${lang}`;
     });
     views.addEventListener("change", (e) => {
       const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      viewer?.setView((e.target as HTMLInputElement).value as ViewName, !reduce);
+      viewer?.setView((e.target as HTMLInputElement).value, !reduce);
     });
   }
 </script>
