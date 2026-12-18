@@ -35,6 +35,7 @@ export interface Property {
   nearby: Record<Lang, [string, string][]>;
   photos: Photo[];
   cin?: string;
+  logo?: { src: string; width: number; height: number };
 }
 
 const v = (n: string) => `/img/villa-franca/${n}.jpg`;
@@ -100,13 +101,14 @@ export const properties: Property[] = [
       { src: v("08"), alt: { it: "Il bagno con lavatrice", en: "The bathroom with washing machine" }, caption: { it: "Bagno", en: "Bathroom" } },
     ],
     cin: "IT097060C2ZITYRFO7",
+    logo: { src: "/img/villa-franca/logo", width: 900, height: 433 },
   },
   {
     slug: "tigullio",
     name: "Fiori del Tigullio",
     place: { it: "Via Tigullio, Santa Margherita Ligure (GE)", en: "Via Tigullio, Santa Margherita Ligure (GE)" },
     short: { it: "Riviera ligure", en: "Italian Riviera" },
-    guests: 4,
+    guests: 6,
     bedrooms: 2,
     beds: 2,
     bathrooms: 2,
