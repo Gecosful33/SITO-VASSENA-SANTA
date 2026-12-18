@@ -41,17 +41,17 @@ Poi:
 2. **Stripe** → Developers → Webhooks: endpoint `https://<dominio>/api/stripe/webhook`, eventi `checkout.session.completed` e `checkout.session.expired`.
 3. **Cloudflare Access** (Zero Trust → Access → Applications): self-hosted app sui path `<dominio>/admin` e `<dominio>/api/admin`, policy con le email autorizzate. Copia team domain e AUD tag in `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`.
 4. **Admin** `/admin/`: inserire listino stagionale, pulizie, tassa di soggiorno, CIN e URL iCal di export di Airbnb e Booking; copiare gli URL di export del sito nei rispettivi calendari importati delle OTA.
-5. **Dominio (register.it)**: aggiungere il dominio su Cloudflare, sostituire i nameserver nel pannello register.it con quelli assegnati da Cloudflare, poi Workers → Settings → Domains & Routes → Custom Domain (apex + www).
+5. **Dominio**: `comoriviera.com`, registrato su Cloudflare Registrar nello stesso account del Worker; il Custom Domain (apex) è dichiarato in `routes` di `wrangler.jsonc` e viene agganciato dal deploy.
 
 ### Deploy alternativo (file statici in Workers KV)
 
-Ambiente attuale: account Cloudflare personale, Worker `case-vacanza`, D1 `vacanze-db` (WEUR), KV `case-vacanza-site`, URL https://case-vacanza.lario-tigullio.workers.dev.
+Ambiente attuale: account Cloudflare personale, Worker `case-vacanza`, D1 `vacanze-db` (WEUR), KV `case-vacanza-site`, URL https://comoriviera.com (resta attivo anche https://case-vacanza.lario-tigullio.workers.dev).
 
-Dove l'upload degli Static Assets di Wrangler non è possibile (es. un proxy che riscrive l'header `Authorization`), `npm run deploy:kv` carica `dist/` in KV e pubblica il Worker senza il blocco `assets` (config generata in `wrangler.kv.generated.json`). Il Worker serve i file da KV quando il binding `ASSETS` manca (`src/worker/static.ts`). Richiede `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` (permessi Workers Scripts, Workers KV, D1). Il deploy standard resta `npm run deploy`.
+Dove l'upload degli Static Assets di Wrangler non è possibile (es. un proxy che riscrive l'header `Authorization`), `npm run deploy:kv` carica `dist/` in KV e pubblica il Worker senza il blocco `assets` (config generata in `wrangler.kv.generated.json`). Il Worker serve i file da KV quando il binding `ASSETS` manca (`src/worker/static.ts`). Richiede `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` (permessi Workers Scripts, Workers KV, D1). Dietro un proxy HTTPS aggiungere `NODE_USE_ENV_PROXY=1`. Il deploy standard resta `npm run deploy`.
 
 ### Area admin (Cloudflare Access)
 
-Applicazione Access "Case vacanza admin" (self-hosted) sui percorsi `case-vacanza.lario-tigullio.workers.dev/admin` e `/api/admin`, team `nameless-base-9b92.cloudflareaccess.com`, login con codice via email, policy "Solo amministratore" (un'email). Il Worker verifica in più il JWT (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` in `wrangler.jsonc`). Quando il sito passa al dominio definitivo, aggiungere i nuovi percorsi all'applicazione (stesso AUD).
+Applicazione Access "Case vacanza admin" (self-hosted) sui percorsi `/admin` e `/api/admin` di `comoriviera.com` e di `case-vacanza.lario-tigullio.workers.dev`, team `nameless-base-9b92.cloudflareaccess.com`, login con codice via email, policy "Solo amministratore" (un'email). Il Worker verifica in più il JWT (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` in `wrangler.jsonc`).
 
 ## Contenuti
 
