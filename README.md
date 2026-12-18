@@ -43,6 +43,10 @@ Poi:
 4. **Admin** `/admin/`: inserire listino stagionale, pulizie, tassa di soggiorno, CIN e URL iCal di export di Airbnb e Booking; copiare gli URL di export del sito nei rispettivi calendari importati delle OTA.
 5. **Dominio**: `comoriviera.com`, registrato su Cloudflare Registrar nello stesso account del Worker; il Custom Domain (apex) è dichiarato in `routes` di `wrangler.jsonc` e viene agganciato dal deploy.
 
+### Controllo prima del deploy
+
+`npm run deploy` e `npm run deploy:kv` partono solo se il commit corrente contiene l'ultimo commit del branch di default su origin e non ci sono modifiche non committate (`scripts/check-deploy-base.mjs`). Così un deploy da un branch di feature rimasto indietro non annulla modifiche già in produzione. Prima di pubblicare da un branch di feature: `git fetch origin <default> && git merge origin/<default>`.
+
 ### Deploy alternativo (file statici in Workers KV)
 
 Ambiente attuale: account Cloudflare personale, Worker `case-vacanza`, D1 `vacanze-db` (WEUR), KV `case-vacanza-site`, URL https://comoriviera.com (l'URL `workers.dev` è disattivato).
