@@ -67,8 +67,8 @@ export const LABELS: Label[] = [
   { at: [7.95, 6.4, 1.6], kind: "bed", views: IN, it: ["Camera 1", "letto matrimoniale · terrazzo"], en: ["Bedroom 1", "double bed · terrace"] },
   { at: [12.0, 6.7, 1.6], kind: "bed", views: IN, it: ["Camera 2", "letto matrimoniale · terrazzo"], en: ["Bedroom 2", "double bed · terrace"] },
   { at: [12.9, 3.1, 1.6], kind: "bed", views: IN, it: ["Camera 3", "2 letti singoli"], en: ["Bedroom 3", "2 single beds"] },
-  { at: [8.15, 2.8, 1.3], kind: "bath", views: IN, it: ["Bagno 1", "vasca"], en: ["Bathroom 1", "bathtub"] },
-  { at: [10.0, 2.8, 1.3], kind: "bath", views: IN, it: ["Bagno 2", "doccia"], en: ["Bathroom 2", "shower"] },
+  { at: [8.15, 2.8, 1.3], kind: "bath", views: IN, it: ["Bagno 1", "doccia"], en: ["Bathroom 1", "shower"] },
+  { at: [10.0, 2.8, 1.3], kind: "bath", views: IN, it: ["Bagno 2", "vasca"], en: ["Bathroom 2", "bathtub"] },
   { at: [4.65, 6.3, 1.4], kind: "room", views: IN, it: ["Soggiorno", "divano e TV"], en: ["Living room", "sofa and TV"] },
   { at: [2.4, 3.15, 1.4], kind: "room", views: IN, it: ["Pranzo", "tavolo per 4"], en: ["Dining", "table for 4"] },
   { at: [5.75, 2.2, 1.5], kind: "room", views: IN, it: ["Cucina", "a vista, con penisola"], en: ["Kitchen", "open plan, with peninsula"] },
@@ -389,15 +389,17 @@ export function mountTigullio(stage: HTMLElement, lang: Lang): Viewer<ViewName> 
   box(14.13, 2.72, 14.5, 3.07, 0.3, 0.42, M.cream); box(14.13, 3.18, 14.5, 3.53, 0.3, 0.42, M.cream);
   box(11.0, 1.62, 11.58, 3.6, 0, TALL, M.white);
 
-  // Bagno 1: vasca sotto la finestra, sanitari, mobile lavabo.
-  box(7.31, 1.6, 9.03, 2.32, 0, 0.56, M.white, 0.04); box(7.38, 1.67, 8.96, 2.25, 0.5, 0.565, M.water, 0.02);
-  toilet(7.29, 2.75, "w"); bidet(7.29, 3.25, "w");
-  vanity(8.55, 2.55, 9.05, 3.25);
-  // Bagno 2: doccia in cristallo, sanitari, mobile lavabo.
-  box(9.95, 1.6, 10.87, 2.5, 0, 0.06, M.white);
-  box(9.95, 1.6, 9.97, 2.5, 0.06, TALL, M.glass); box(9.95, 2.48, 10.87, 2.5, 0.06, TALL, M.glass);
-  toilet(9.2, 2.2, "w"); bidet(9.2, 2.8, "w");
-  vanity(10.4, 2.7, 10.89, 3.4);
+  // Bagno 1 (accanto alla cucina): doccia in cristallo nell'angolo verso il disimpegno, colonna lavanderia,
+  // sanitari e mobile lavabo sulla parete opposta. Disposizione dallo schizzo dei lavori e dalle foto.
+  box(7.31, 2.7, 8.0, 3.61, 0, 0.06, M.white);
+  box(7.98, 2.7, 8.0, 3.61, 0.06, TALL, M.glass); box(7.31, 2.7, 8.0, 2.72, 0.06, TALL, M.glass);
+  box(7.31, 2.06, 7.91, 2.66, 0, 0.86, M.white, 0.03); box(7.31, 1.62, 7.75, 2.02, 0, 0.86, M.white, 0.02);
+  toilet(9.05, 1.95, "e"); bidet(9.05, 2.45, "e");
+  vanity(8.56, 2.95, 9.05, 3.6);
+  // Bagno 2 (accanto alla camera 3): vasca sotto la finestra, bidet a sinistra, WC e mobile lavabo a destra.
+  box(9.22, 1.6, 10.87, 2.32, 0, 0.56, M.white, 0.04); box(9.29, 1.67, 10.8, 2.25, 0.5, 0.565, M.water, 0.02);
+  bidet(9.2, 2.8, "w"); toilet(10.89, 2.62, "e");
+  vanity(10.4, 2.97, 10.89, 3.6);
   function vanity(x0: number, y0: number, x1: number, y1: number) {
     box(x0, y0, x1, y1, 0.35, 0.86, M.white, 0.02);
     box(x0 + 0.08, y0 + 0.12, x1 - 0.08, y1 - 0.12, 0.855, 0.87, M.water);
