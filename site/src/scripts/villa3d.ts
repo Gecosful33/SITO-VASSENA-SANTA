@@ -134,8 +134,8 @@ function woodTex() { // doghe da 20 cm, 1 ripetizione = 1,6 m
   }, [1 / 1.6, 1 / 1.6]);
 }
 
-export interface Viewer {
-  setView(name: ViewName, animate?: boolean): void;
+export interface Viewer<V extends string = ViewName> {
+  setView(name: V, animate?: boolean): void;
   setSize(): void;
   dispose(): void;
   ready: Promise<void>;
