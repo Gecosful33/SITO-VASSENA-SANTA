@@ -280,7 +280,11 @@ app.use("/api/admin/*", async (c, next) => {
   await next();
 });
 app.get("/admin", (c) => c.redirect("/admin/"));
-app.get("/admin/*", (c) => serveStatic(c.req.raw, c.env));
+app.get("/admin/*", async (c) => {
+  // Seconda difesa: anche la pagina admin richiede un JWT di Cloudflare Access valido.
+  if (!(await verifyAccess(c.req.raw, c.env))) return c.text("unauthorized", 401);
+  return serveStatic(c.req.raw, c.env);
+});
 
 app.get("/api/admin/overview", async (c) => {
   const props = await listProperties(c.env.DB);

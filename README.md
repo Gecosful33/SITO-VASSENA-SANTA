@@ -49,6 +49,10 @@ Ambiente attuale: account Cloudflare personale, Worker `case-vacanza`, D1 `vacan
 
 Dove l'upload degli Static Assets di Wrangler non è possibile (es. un proxy che riscrive l'header `Authorization`), `npm run deploy:kv` carica `dist/` in KV e pubblica il Worker senza il blocco `assets` (config generata in `wrangler.kv.generated.json`). Il Worker serve i file da KV quando il binding `ASSETS` manca (`src/worker/static.ts`). Richiede `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` (permessi Workers Scripts, Workers KV, D1). Il deploy standard resta `npm run deploy`.
 
+### Area admin (Cloudflare Access)
+
+Applicazione Access "Case vacanza admin" (self-hosted) sui percorsi `case-vacanza.lario-tigullio.workers.dev/admin` e `/api/admin`, team `nameless-base-9b92.cloudflareaccess.com`, login con codice via email, policy "Solo amministratore" (un'email). Il Worker verifica in più il JWT (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` in `wrangler.jsonc`). Quando il sito passa al dominio definitivo, aggiungere i nuovi percorsi all'applicazione (stesso AUD).
+
 ## Contenuti
 
 - Testi e servizi: `site/src/data/properties.ts`
