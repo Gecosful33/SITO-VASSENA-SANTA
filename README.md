@@ -1,4 +1,4 @@
-# Sito prenotazioni dirette – Villa Franca (Lago di Como) & Casa Tigullio (Santa Margherita Ligure)
+# Sito prenotazioni dirette – Villa Franca (Lago di Como) & Fiori del Tigullio (Santa Margherita Ligure)
 
 Un solo **Cloudflare Worker** (Hono) che serve il sito statico Astro (IT/EN) e le API di prezzo/disponibilità/checkout.
 

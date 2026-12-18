@@ -35,6 +35,7 @@ export interface Property {
   nearby: Record<Lang, [string, string][]>;
   photos: Photo[];
   cin?: string;
+  logo?: { src: string; width: number; height: number };
 }
 
 const v = (n: string) => `/img/villa-franca/${n}.jpg`;
@@ -99,13 +100,15 @@ export const properties: Property[] = [
       { src: v("04"), alt: { it: "La cucina bianca attrezzata", en: "The white equipped kitchen" }, caption: { it: "Cucina", en: "Kitchen" } },
       { src: v("08"), alt: { it: "Il bagno con lavatrice", en: "The bathroom with washing machine" }, caption: { it: "Bagno", en: "Bathroom" } },
     ],
+    cin: "IT097060C2ZITYRFO7",
+    logo: { src: "/img/villa-franca/logo", width: 900, height: 433 },
   },
   {
     slug: "tigullio",
-    name: "Casa Tigullio",
+    name: "Fiori del Tigullio",
     place: { it: "Via Tigullio, Santa Margherita Ligure (GE)", en: "Via Tigullio, Santa Margherita Ligure (GE)" },
     short: { it: "Riviera ligure", en: "Italian Riviera" },
-    guests: 4,
+    guests: 6,
     bedrooms: 2,
     beds: 2,
     bathrooms: 2,
@@ -116,12 +119,12 @@ export const properties: Property[] = [
     },
     body: {
       it: [
-        "Casa Tigullio è un appartamento di circa 90 m² in una via tranquilla di Santa Margherita Ligure, a pochi passi da Bagni Rosa e dalla passeggiata a mare, a 700 metri da Villa Durazzo.",
+        "Fiori del Tigullio è un appartamento di circa 90 m² in una via tranquilla di Santa Margherita Ligure, a pochi passi da Bagni Rosa e dalla passeggiata a mare, a 700 metri da Villa Durazzo.",
         "Due camere da letto, due bagni, cucina completa con lavastoviglie, aria condizionata e un terrazzo soleggiato per colazioni e aperitivi. Il palazzo ha l’ascensore.",
         "Portofino, San Fruttuoso e l’Area Marina Protetta sono a pochi minuti in battello o in autobus; la stazione è a 1,5 km.",
       ],
       en: [
-        "Casa Tigullio is an apartment of about 90 m² on a quiet street in Santa Margherita Ligure, steps from Bagni Rosa and the seafront promenade, 700 metres from Villa Durazzo.",
+        "Fiori del Tigullio is an apartment of about 90 m² on a quiet street in Santa Margherita Ligure, steps from Bagni Rosa and the seafront promenade, 700 metres from Villa Durazzo.",
         "Two bedrooms, two bathrooms, a full kitchen with dishwasher, air conditioning and a sunny terrace for breakfast and aperitivo. The building has a lift.",
         "Portofino, San Fruttuoso and the Marine Protected Area are minutes away by boat or bus; the train station is 1.5 km away.",
       ],
@@ -157,6 +160,7 @@ export const properties: Property[] = [
       { src: t("02"), alt: { it: "Il corridoio con mobili antichi", en: "The hallway with antique furniture" }, caption: { it: "Ingresso", en: "Hallway" } },
       { src: t("07"), alt: { it: "Uno dei due bagni", en: "One of the two bathrooms" }, caption: { it: "Bagno", en: "Bathroom" } },
     ],
+    cin: "IT010054C2L9NEVZW5",
   },
 ];
 
