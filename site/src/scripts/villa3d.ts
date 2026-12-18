@@ -391,7 +391,7 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
     top: { az: 0, el: 89.5 },
     lake: { az: 162, el: 42 },
     beds: { az: 24, el: 58 },
-    garden: { az: 150, el: 36 },
+    garden: { az: 214, el: 38 },
   };
   // Ingombro da tenere sempre nell'inquadratura (terrazza, balcone e scala compresi).
   const BOUNDS = new THREE.Box3(new THREE.Vector3(-0.4, -1.2, -1.8), new THREE.Vector3(17, CUT + 0.5, 8.15));

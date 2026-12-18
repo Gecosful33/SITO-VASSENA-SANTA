@@ -1,45 +1,58 @@
-// Aree esterne di Villa Franca: lotto, prato che scende al lago, spiaggia privata, parcheggio.
-// Confini e posizioni dalla "Planimetria generale" 1:500 della tavola di progetto; arredi del
-// giardino e alberi dalle foto dell'annuncio (posizioni indicative).
+// Aree esterne di Villa Franca: lotto, prato fino al lago, darsena, spiaggetta, parcheggio e discesa
+// dalla strada. Confini dalla "Planimetria generale" 1:500 della tavola di progetto; posizione di
+// alberi, arredi e accessi da una foto aerea e dalle indicazioni del proprietario (indicative).
 // Stesse coordinate del modello interno: X cresce verso sud, Y verso la strada; il lago è a Y negativo.
-// Quota 0 = pavimento del piano primo; il piano terra è a -3,70.
+// Quota 0 = pavimento del piano primo; il piano terra e il giardino sono a circa -3,70.
 import * as THREE from "three";
 
 export const GROUND_FLOOR = -3.7;
 const WATER = -6.25;
 const BASE = -7.4;
+const ROAD = -0.6; // la provinciale è circa 3 m sopra il giardino
+const SEAWALL = -31.5; // fine del prato: oltre c'è la fascia a lago (darsena, solarium, spiaggetta)
+const QUAY = -5.7;
 
 /** Confine del lotto (semplificato a poligono convesso), in senso orario visto dall'alto. */
-const LOT: [number, number][] = [[-0.9, 17.7], [-8.2, -40.5], [19.8, -38.1], [25.2, -29.7], [27.4, 19.3]];
-/** Insenatura con la spiaggia privata, davanti alla metà nord della casa. */
-const INLET = { x0: 0.3, x1: 8.4, y0: -40, y1: -31 };
+const LOT: [number, number][] = [[-0.9, 17.7], [-8.2, -40.5], [21.6, -41.4], [25.6, -31], [27.4, 19.3]];
+/** Darsena privata, davanti alla metà nord della casa. */
+const DOCK = { x0: 0.2, x1: 7.0, y0: -42.5, y1: -33 };
+/** Spiaggetta all'estremo sud della fascia a lago, sul confine con la darsena del vicino. */
+const BEACH = { x0: 18.0, x1: 23, y0: -43, y1: -36.6 };
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (t: number) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const inside = (r: { x0: number; x1: number; y0: number; y1: number }, x: number, y: number, edge: number) =>
+  1 - clamp01(Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1)) / edge);
 
-/** Quota del terreno: prato in lieve discesa verso il lago, scarpata verso la strada a monte. */
+/** Quota del terreno: giardino quasi in piano alla quota della casa, lieve discesa verso il lago,
+ *  gradone sulla fascia a lago, scarpata solo sul confine con la strada. */
 export function groundAt(x: number, y: number): number {
-  let h = y < 8.5 ? GROUND_FLOOR - 0.05 - 1.45 * smooth((-y - 2) / 36) : GROUND_FLOOR - 0.05 + 3.15 * smooth((y - 8.5) / 4);
-  const dx = Math.max(INLET.x0 - x, 0, x - INLET.x1), dy = Math.max(INLET.y0 - y, 0, y - INLET.y1);
-  const k = 1 - clamp01(Math.hypot(dx, dy) / 0.5);
-  if (k > 0) h += (THREE.MathUtils.lerp(-5.75, -6.7, clamp01((INLET.y1 - y) / 7)) - h) * smooth(k);
+  let h = GROUND_FLOOR - 0.1 - 1.25 * smooth((-y - 2) / 28);
+  if (y > 15) h += (ROAD - GROUND_FLOOR) * smooth((y - 15.2) / 2.3);
+  h += (QUAY - h) * smooth((SEAWALL + 0.25 - y) / 0.5);
+  const kb = inside(BEACH, x, y, 0.8);
+  if (kb > 0) h += (THREE.MathUtils.lerp(QUAY, -6.9, clamp01((BEACH.y1 - y) / 4.5)) - h) * smooth(kb);
+  const kd = inside(DOCK, x, y, 0.35);
+  if (kd > 0) h += (-7.1 - h) * smooth(kd);
   return h;
 }
 
 export interface SiteLabel { at: [number, number, number]; it: [string, string?]; en: [string, string?] }
 export const SITE_LABELS: SiteLabel[] = [
   { at: [7.7, 3.0, 2.2], it: ["Villa Franca", "appartamento al piano primo"], en: ["Villa Franca", "first-floor apartment"] },
-  { at: [4.3, -35.2, -4.6], it: ["Spiaggia privata", "kayak e SUP"], en: ["Private beach", "kayaks and SUP"] },
-  { at: [12.6, -34.2, -3.9], it: ["Solarium", "sdraio e ombrellone"], en: ["Sun deck", "loungers and parasol"] },
-  { at: [17.6, -35.6, -4.2], it: ["Barbecue"], en: ["Barbecue"] },
-  { at: [-3.4, -31.5, -4.2], it: ["Ping pong"], en: ["Table tennis"] },
-  { at: [-2.8, -12.5, -2.6], it: ["Pranzo all’aperto"], en: ["Outdoor dining"] },
-  { at: [11, -20, -4.4], it: ["Prato", "fino al lago"], en: ["Lawn", "down to the lake"] },
-  { at: [23.8, 15, 0.6], it: ["Parcheggio", "cancello sulla strada"], en: ["Parking", "gate on the road"] },
-  { at: [6, -45.5, -5.6], it: ["Lago di Como"], en: ["Lake Como"] },
+  { at: [3.6, -37.6, -4.4], it: ["Darsena privata"], en: ["Private boat dock"] },
+  { at: [12.6, -35.2, -3.0], it: ["Solarium", "sdraio e ombrellone"], en: ["Sun deck", "loungers and parasol"] },
+  { at: [20.6, -36.0, -3.9], it: ["Spiaggetta privata", "kayak e SUP"], en: ["Private beach", "kayaks and SUP"] },
+  { at: [0.3, -27.6, -2.4], it: ["Pranzo all’aperto", "all’ombra degli alberi"], en: ["Outdoor dining", "in the shade of the trees"] },
+  { at: [5.2, -21.4, -3.6], it: ["Ping pong"], en: ["Table tennis"] },
+  { at: [16.5, -24.5, -4.4], it: ["Prato", "fino al lago"], en: ["Lawn", "down to the lake"] },
+  { at: [13.9, -13.1, 6.2], it: ["Faggi rossi"], en: ["Copper beeches"] },
+  { at: [22.6, 12.6, -1.6], it: ["Parcheggio", "alla quota della casa"], en: ["Parking", "level with the house"] },
+  { at: [30.4, 13.5, -1.0], it: ["Discesa dalla strada", "fino al cancello"], en: ["Driveway from the road", "down to the gate"] },
+  { at: [8, -46.5, -5.6], it: ["Lago di Como"], en: ["Lake Como"] },
 ];
 /** Ingombro da inquadrare nella vista "giardino e lago". */
-export const SITE_BOUNDS = new THREE.Box3(new THREE.Vector3(-8.5, -6.5, -50), new THREE.Vector3(27.5, 2.5, 19.5));
+export const SITE_BOUNDS = new THREE.Box3(new THREE.Vector3(-8.5, -6.5, -50), new THREE.Vector3(32, 2.5, 25));
 
 function rng(seed: number) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -47,7 +60,7 @@ export function buildSite(root: THREE.Group) {
   const std = (color: number, rough = 0.95, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
   const M = {
     lawn: std(0x9bbb6a), earth: std(0xcfc6b6), stone: std(0xb7b1a6), flag: std(0xbdb5a8), wall: std(0xf6f2ea), white: std(0xfbfaf7, 0.7),
-    yellow: std(0xe9b72f, 0.8), hedge: std(0x5f8a4b), tree: std(0x6f9a54), pine: std(0x4f7d4a), cypress: std(0x3f6a45), maple: std(0xb6473c),
+    yellow: std(0xe9b72f, 0.8), hedge: std(0x5f8a4b), tree: std(0x6f9a54), pine: std(0x4f7d4a), cypress: std(0x3f6a45), maple: std(0xb6473c), beech: std(0x6b2f3a),
     trunk: std(0x7a6552), wood: std(0xb9a58a), steel: std(0xc9ccce, 0.4, { metalness: 0.5 }), dark: std(0x3a3835, 0.7), sand: std(0xd9d2c2),
     blue: std(0x2f6fb3, 0.6), red: std(0xd8452f, 0.6), kayak: std(0xf2c230, 0.6), canopy: std(0x8fa58a, 0.9), linen: std(0xf4f1ea),
     water: new THREE.MeshStandardMaterial({ color: 0x6fa8c4, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.86 }),
@@ -91,17 +104,16 @@ export function buildSite(root: THREE.Group) {
     return new THREE.Plane(n, -(n.x * a[0] + n.z * a[1]));
   });
   M.lawn.clippingPlanes = planes;
-  const X0 = -9, X1 = 28, Y0 = -41.5, Y1 = 20, STEP = 0.4;
+  const X0 = -9, X1 = 28, Y0 = -43, Y1 = 20, STEP = 0.35;
   const nx = Math.round((X1 - X0) / STEP), ny = Math.round((Y1 - Y0) / STEP);
   const tg = new THREE.PlaneGeometry(X1 - X0, Y1 - Y0, nx, ny).rotateX(-Math.PI / 2).translate((X0 + X1) / 2, 0, (Y0 + Y1) / 2);
   const tp = tg.attributes.position as THREE.BufferAttribute;
   const col = new Float32Array(tp.count * 3);
-  const grass = new THREE.Color(0x9bbb6a), sand = new THREE.Color(0xd4ccba), c = new THREE.Color(), r = rng(11);
+  const grass = new THREE.Color(0x9bbb6a), sand = new THREE.Color(0xd8d0bf), quay = new THREE.Color(0xbdb5a8), c = new THREE.Color(), r = rng(11);
   for (let i = 0; i < tp.count; i++) {
-    const x = tp.getX(i), y = tp.getZ(i), h = groundAt(x, y);
-    tp.setY(i, h);
-    const inBeach = x > INLET.x0 - 0.6 && x < INLET.x1 + 0.6 && y < INLET.y1 + 0.6;
-    c.copy(inBeach ? sand : grass).multiplyScalar(0.94 + r() * 0.1);
+    const x = tp.getX(i), y = tp.getZ(i);
+    tp.setY(i, groundAt(x, y));
+    c.copy(inside(BEACH, x, y, 0.8) > 0.2 ? sand : y < SEAWALL + 0.3 ? quay : grass).multiplyScalar(0.94 + r() * 0.1);
     col.set([c.r, c.g, c.b], i * 3);
   }
   tg.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -125,24 +137,47 @@ export function buildSite(root: THREE.Group) {
     add(new THREE.Mesh(g, m), false, true);
   });
 
-  // --- lago: specchio d'acqua oltre la sponda e dentro l'insenatura
-  const lake = new THREE.Shape([new THREE.Vector2(-8.25, 40.4), new THREE.Vector2(19.85, 38.0), new THREE.Vector2(19.85, 50), new THREE.Vector2(-8.25, 50)]);
+  // --- lago: specchio d'acqua oltre la sponda, dentro la darsena e davanti alla spiaggetta
+  const lake = new THREE.Shape([new THREE.Vector2(-8.25, 40.4), new THREE.Vector2(21.65, 41.3), new THREE.Vector2(21.65, 50), new THREE.Vector2(-8.25, 50)]);
   const lg = new THREE.ExtrudeGeometry(lake, { depth: WATER - BASE, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, BASE, 0);
   add(new THREE.Mesh(lg, M.water), false, true);
-  box(INLET.x0 - 0.3, -40.6, INLET.x1 + 0.3, INLET.y1 + 0.3, BASE + 0.01, WATER, M.water).castShadow = false;
-  // muretti bianchi dell'insenatura, blocco e scaletta per il bagno
-  onGround(INLET.x1 + 0.1, -38.6, INLET.x1 + 0.5, -32, 0, 0.75, M.white);
-  onGround(INLET.x0 - 0.5, -38.9, INLET.x0 - 0.1, -32, 0, 0.75, M.white);
-  onGround(10.2, -38.3, 11.6, -37.6, 0, 0.7, M.white);
-  for (const dx of [0, 0.45]) box(9.2 + dx, -38.42, 9.25 + dx, -38.37, WATER - 0.4, groundAt(9.4, -38) + 0.9, M.steel);
-  // kayak e SUP sulla ghiaia
+  const inner = M.water.clone(); inner.clippingPlanes = planes;
+  box(-8.5, -43, 26, SEAWALL - 1, BASE + 0.01, WATER, inner).castShadow = false;
+
+  // --- muro di sponda fra prato e fascia a lago, con i gradini per scendere
+  box(-7.6, SEAWALL - 0.2, 24.6, SEAWALL + 0.2, QUAY - 0.6, groundAt(10, SEAWALL + 1) + 0.05, M.stone);
+  for (let i = 0; i < 4; i++) box(15.4, SEAWALL - 0.2 - (i + 1) * 0.3, 16.8, SEAWALL - 0.2 - i * 0.3, QUAY, QUAY + 0.68 - i * 0.17, M.flag);
+
+  // --- darsena privata: bacino chiuso da muri, con la barca all'ormeggio
+  const top = QUAY + 0.25, t = 0.45;
+  box(DOCK.x0 - t, DOCK.y0, DOCK.x0, DOCK.y1 + t, BASE, top, M.stone); box(DOCK.x1, DOCK.y0, DOCK.x1 + t, DOCK.y1 + t, BASE, top, M.stone);
+  box(DOCK.x0, DOCK.y1, DOCK.x1, DOCK.y1 + t, BASE, top, M.stone); box(DOCK.x0, DOCK.y0, DOCK.x0 + 2.2, DOCK.y0 + t, BASE, top, M.stone);
+  box(DOCK.x1 + t, -41.2, DOCK.x1 + 1.6, -34, QUAY - 0.3, top - 0.1, M.white); // banchina chiara accanto al bacino
+  const boat = new THREE.Group();
+  const bh = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 3.4, 6, 14), M.white); bh.scale.set(1, 0.5, 1); bh.rotation.x = Math.PI / 2;
+  const deckB = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 3.2), M.wood); deckB.position.y = 0.42;
+  boat.add(bh, deckB); boat.position.set(4.6, WATER + 0.25, -36.4); boat.rotation.y = 0.12;
+  add(boat);
+
+  // --- solarium sulla fascia a lago: lastricato, tre sdraio, ombrellone a braccio, blocco e scaletta
+  for (let k = 0; k < 3; k++) {
+    const x = 10.6 + k * 1.15, y = -38.4;
+    onGround(x, y, x + 0.7, y + 1.3, 0.28, 0.36, M.linen);
+    const back = onGround(x, y + 1.25, x + 0.7, y + 1.9, 0.36, 0.44, M.linen); back.rotation.x = 0.55; back.position.y += 0.14;
+    for (const dy of [0.15, 1.1]) onGround(x + 0.05, y + dy, x + 0.65, y + dy + 0.05, 0.04, 0.28, M.steel);
+  }
+  cyl(14.9, -36.6, 0.05, 0.05, 0, 2.7, M.steel, 8); onGround(12.3, -38.4, 15.1, -35.6, 2.55, 2.63, M.canopy);
+  onGround(8.6, -40.6, 10.0, -39.9, 0, 0.7, M.white);
+  for (const dx of [0, 0.45]) box(10.6 + dx, -40.95, 10.65 + dx, -40.9, WATER - 0.4, QUAY + 0.9, M.steel);
+  // muretto bianco sul confine sud e, oltre, la spiaggetta con kayak e SUP
+  onGround(17.4, -41.2, 17.8, -36.8, 0, 0.7, M.white);
   const hull = (x: number, y: number, mat: THREE.Material, rot: number, len = 1.7) => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, len * 2 - 0.6, 6, 12), mat);
     m.scale.set(1, 0.45, 1); m.rotation.set(Math.PI / 2, 0, rot);
     m.position.set(x, groundAt(x, y) + 0.16, y);
     add(m);
   };
-  hull(2.6, -33.4, M.red, 1.3); hull(4.4, -33.0, M.kayak, 1.45); hull(6.4, -33.5, M.white, 1.2, 1.5);
+  hull(19.0, -38.0, M.red, 0.25); hull(20.0, -37.9, M.kayak, 0.1); hull(21.0, -37.8, M.white, -0.1, 1.5);
 
   // --- piano terra (solo volume), con le tapparelle gialle e la pietra della testata sud
   const GF: [number, number, number, number][] = [
@@ -163,31 +198,32 @@ export function buildSite(root: THREE.Group) {
   box(16.97, 2.22, 17.03, 4.73, -9 * RISE - 0.1, 0.9, M.steel).scale.set(0.5, 1, 1);
   for (const [x, y] of [[18.2, 5.87], [15.83, 5.87], [18.2, 0.75], [17.1, 0.75]]) box(x - 0.04, y - 0.04, x + 0.04, y + 0.04, GROUND_FLOOR, -9 * RISE, M.steel);
 
-  // --- lastricati in pietra: attorno alla scala, verso il lago, solarium
-  const paving = (x0: number, y0: number, x1: number, y1: number) => {
-    const n = Math.max(1, Math.round(Math.max(x1 - x0, y1 - y0) / 1.1)), alongY = y1 - y0 > x1 - x0;
-    for (let k = 0; k < n; k++) {
-      const a = k / n, b = (k + 1) / n;
-      if (alongY) onGround(x0, y0 + (y1 - y0) * a + 0.04, x1, y0 + (y1 - y0) * b - 0.04, -0.2, 0.04, M.flag);
-      else onGround(x0 + (x1 - x0) * a + 0.04, y0, x0 + (x1 - x0) * b - 0.04, y1, -0.2, 0.04, M.flag);
-    }
-  };
-  paving(16.0, -1.5, 20.5, 8.2); paving(17.6, -30, 18.8, -1.5); paving(9.6, -37.4, 15.6, -31.2);
-  // gradini nella scarpata, dal giardino al parcheggio
-  for (let i = 0; i < 12; i++) box(19.2, 8.4 + i * 0.36, 20.6, 8.4 + (i + 1) * 0.36, groundAt(19.9, 8.4 + i * 0.36) - 0.3, groundAt(19.9, 8.6 + (i + 1) * 0.36) + 0.03, M.flag);
+  // --- lastricati: attorno alla scala e nel cortile del parcheggio
+  const paving = (x0: number, y0: number, x1: number, y1: number) => onGround(x0, y0, x1, y1, -0.2, 0.04, M.flag);
+  paving(16.0, -1.5, 20.5, 8.2); paving(16.4, 4.6, 26.6, 14.6); paving(21.4, 14.6, 26.6, 18.0);
 
-  // --- parcheggio, box e cancello
-  box(16.4, 12.6, 27.0, 18.9, groundAt(22, 16) - 0.3, groundAt(22, 16) + 0.03, M.flag);
-  onGround(17.5, 13.0, 21.2, 17.5, 0, 2.5, M.wall); onGround(17.4, 12.9, 21.3, 17.6, 2.5, 2.62, M.dark);
-  onGround(21.15, 13.6, 21.22, 16.9, 0.05, 2.1, M.stone);
-  for (let k = 0; k < 2; k++) onGround(22.0 + k * 2.05, 19.0, 23.95 + k * 2.05, 19.08, 0, 1.6, M.dark);
+  // --- parcheggio alla quota della casa, box e cancello sul lato sud
+  onGround(17.4, 12.2, 21.3, 15.0, 0, 2.5, M.wall); onGround(17.3, 12.1, 21.4, 15.1, 2.5, 2.62, M.dark);
+  onGround(21.3, 12.5, 21.36, 14.7, 0.05, 2.1, M.stone);
+  for (let k = 0; k < 2; k++) onGround(26.75, 5.2 + k * 1.75, 26.83, 6.9 + k * 1.75, 0, 1.7, M.dark);
   const car = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.75, 4.3), std(0x8e969c, 0.4)); body.position.y = 0.65;
   const cab = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.6, 2.3), std(0x2f3438, 0.3)); cab.position.set(0, 1.3, 0.2);
-  car.add(body, cab); car.position.set(24.2, groundAt(24.2, 15.4), 15.4);
+  car.add(body, cab); car.position.set(24.2, groundAt(24.2, 12), 12);
   add(car);
 
-  // --- siepi di confine, parapetto e siepe bassa verso il lago
+  // --- strada provinciale (più alta) e discesa che porta al cancello, fuori dal lotto
+  const asphalt = std(0x8d8e90, 0.9), lane = std(0xa58d86, 0.95);
+  box(-9, 19.7, 32.5, 25, BASE, ROAD, asphalt);
+  for (let k = 0; k < 6; k++) box(27.4 + k * 0.6, 20.6, 27.75 + k * 0.6, 24.2, ROAD, ROAD + 0.015, M.white).castShadow = false; // strisce pedonali
+  box(27.5, 3.6, 32.5, 19.7, BASE, groundAt(24, 6) - 0.02, M.earth);
+  const y0 = 9.2, y1 = 19.7, dz = ROAD - (groundAt(24, 6) + 0.02), L = Math.hypot(y1 - y0, dz);
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, L), lane);
+  ramp.position.set(30.2, (ROAD + groundAt(24, 6)) / 2 - 0.1, (y0 + y1) / 2); ramp.rotation.x = -Math.atan2(dz, y1 - y0);
+  add(ramp);
+  box(27.5, 3.6, 31.9, 9.3, groundAt(24, 6) - 0.2, groundAt(24, 6) + 0.02, lane);
+
+  // --- siepi di confine e siepe bassa sul muro di sponda
   parent = veg;
   const hedge = (ax: number, ay: number, bx: number, by: number, h: number, t = 0.9) => {
     const len = Math.hypot(bx - ax, by - ay), n = Math.ceil(len / 2.2);
@@ -199,45 +235,35 @@ export function buildSite(root: THREE.Group) {
       add(m);
     }
   };
-  hedge(-1.6, 14, -6.6, -28, 2.0); hedge(26.4, 11, 24.6, -27, 2.0);
-  hedge(-7.0, -39.6, -0.6, -39.1, 0.9, 0.7); hedge(12.4, -38.0, 19.2, -37.4, 0.9, 0.7);
-  hedge(0.4, 17.2, 15.5, 18.0, 2.4, 1.2);
+  hedge(-1.7, 13.5, -6.3, -30.5, 2.0); hedge(26.4, 3.4, 24.9, -30.5, 2.0); hedge(26.6, 18.4, 26.3, 9.6, 2.0);
+  hedge(8.2, SEAWALL + 0.6, 15.0, SEAWALL + 0.6, 0.8, 0.6); hedge(17.2, SEAWALL + 0.6, 24.2, SEAWALL + 0.6, 0.8, 0.6);
+  hedge(0.2, 16.6, 26.4, 18.2, 1.6, 1.0);
 
-  // --- alberi
+  // --- alberi: i due faggi rossi fra la casa e il prato, gli alberi verdi sopra la darsena
   const tree = (x: number, y: number, h: number, rad: number, mat: THREE.Material, flat = 0.8) => {
-    cyl(x, y, 0.22, 0.14, 0, h * 0.62, M.trunk, 10);
-    blob(x, y, h * 0.72, rad, rad * flat, mat);
+    cyl(x, y, 0.3, 0.2, 0, h * 0.6, M.trunk, 10);
+    blob(x, y, h * 0.68, rad, rad * flat, mat);
   };
-  cyl(0.4, -15.5, 0.75, 0.05, 0.2, 9.5, M.cypress, 14); cyl(0.4, -15.5, 0.15, 0.15, 0, 0.3, M.trunk, 8); // cipresso
-  cyl(15.4, 20.6 - 8, 0.6, 0.05, 0.2, 7.5, M.cypress, 14);
-  tree(21, -27, 7, 3.0, M.pine, 0.42); // pino marittimo verso il lago
-  tree(12.5, -22, 7.5, 2.6, M.tree); tree(21.5, -9, 8, 2.9, M.tree); tree(-3.5, 6, 6, 2.4, M.tree);
-  tree(20.5, 2.2, 2.6, 1.4, M.maple, 0.7); tree(13.2, 9.6, 2.4, 1.3, M.maple, 0.7);
-  tree(5, 12.2, 4.2, 1.9, M.canopy); tree(10, 13.4, 4.0, 1.8, M.canopy); // ulivi a monte
-  blob(-4.5, -22, 0.9, 1.5, 1.1, M.hedge); blob(22.5, -19, 0.8, 1.3, 1.0, M.hedge); blob(6.5, -1.6, 0.5, 0.9, 0.7, M.hedge);
-
+  tree(22.4, -3.7, 12, 5.6, M.beech, 0.85); tree(13.9, -13.1, 12.5, 6.0, M.beech, 0.85);
+  tree(-3.6, -23.4, 8, 3.6, M.pine, 0.6); tree(1.2, -18.4, 7, 2.8, M.tree); tree(-2.4, -29.6, 6.5, 2.6, M.tree);
+  cyl(-4.2, -12.5, 0.75, 0.05, 0.2, 9.5, M.cypress, 14); cyl(-4.2, -12.5, 0.15, 0.15, 0, 0.3, M.trunk, 8);
+  tree(3, 15.4, 7, 3.0, M.tree); tree(11, 15.6, 6, 2.6, M.tree);
+  blob(6.5, -1.6, 0.5, 0.9, 0.7, M.hedge); blob(-5, -5, 0.9, 1.4, 1.0, M.hedge);
   parent = root;
 
   // --- arredi del giardino
-  // tavolo tondo con panche e ombrellone
-  const tx = -2.8, ty = -12.5;
+  // tavolo tondo con panche e ombrellone, all'ombra degli alberi sopra la darsena
+  const tx = 0.3, ty = -27.6;
   cyl(tx, ty, 0.95, 0.95, 0.7, 0.76, M.wood, 28); cyl(tx, ty, 0.04, 0.04, 0, 2.5, M.steel, 8);
   const bench = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.17, 6, 28), M.wood);
   bench.scale.set(1, 1, 0.35); bench.rotation.x = Math.PI / 2; bench.position.set(tx, groundAt(tx, ty) + 0.44, ty); add(bench);
   cyl(tx, ty, 1.9, 0.05, 2.25, 2.75, M.canopy, 8);
-  // solarium: tre sdraio e ombrellone a braccio
-  for (let k = 0; k < 3; k++) {
-    const x = 10.6 + k * 1.15, y = -35.6;
-    onGround(x, y, x + 0.7, y + 1.3, 0.28, 0.36, M.linen);
-    const back = onGround(x, y + 1.25, x + 0.7, y + 1.9, 0.36, 0.44, M.linen); back.rotation.x = 0.55; back.position.y += 0.14;
-    for (const dy of [0.15, 1.1]) onGround(x + 0.05, y + dy, x + 0.65, y + dy + 0.05, 0.04, 0.28, M.steel);
-  }
-  cyl(14.9, -34.2, 0.05, 0.05, 0, 2.7, M.steel, 8); onGround(12.3, -35.8, 15.1, -33.0, 2.55, 2.63, M.canopy);
-  // barbecue in muratura
-  onGround(17.1, -36.4, 18.1, -35.7, 0, 0.9, M.white); onGround(17.1, -36.4, 18.1, -36.3, 0.9, 1.35, M.white); onGround(17.2, -36.3, 18.0, -35.8, 0.9, 0.94, M.dark);
-  // ping pong
-  onGround(-4.8, -32.3, -2.06, -30.77, 0.72, 0.78, M.blue); onGround(-3.45, -32.38, -3.41, -30.7, 0.78, 0.93, M.dark);
-  for (const [x, y] of [[-4.5, -32.1], [-2.4, -32.1], [-4.5, -31.0], [-2.4, -31.0]]) onGround(x, y, x + 0.05, y + 0.05, 0, 0.72, M.steel);
+  // barbecue in muratura, sul prato vicino al muro di sponda
+  onGround(8.9, -30.6, 9.9, -29.9, 0, 0.9, M.white); onGround(8.9, -30.6, 9.9, -30.5, 0.9, 1.35, M.white); onGround(9.0, -30.5, 9.8, -30.0, 0.9, 0.94, M.dark);
+  // ping pong, sulle pietre davanti al faggio
+  onGround(3.6, -23.0, 7.0, -20.0, -0.2, 0.04, M.flag);
+  onGround(3.9, -22.2, 6.64, -20.67, 0.72, 0.78, M.blue); onGround(5.25, -22.28, 5.29, -20.6, 0.78, 0.93, M.dark);
+  for (const [x, y] of [[4.2, -22.0], [6.3, -22.0], [4.2, -20.9], [6.3, -20.9]]) onGround(x, y, x + 0.05, y + 0.05, 0, 0.72, M.steel);
 
   return { veg };
 }
