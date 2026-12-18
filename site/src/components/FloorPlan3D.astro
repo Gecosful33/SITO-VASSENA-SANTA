@@ -1,0 +1,156 @@
+---
+// Pianta 3D di Villa Franca: immagine statica finché l'ospite non chiede il modello,
+// poi three.js viene caricato a richiesta (non pesa sul primo caricamento della pagina).
+import type { Lang } from "../i18n/ui";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = {
+  it: {
+    head: "La casa in 3D", sub: "Piano primo · 3 camere · 4 letti · 2 bagni",
+    open: "Esplora in 3D", loading: "Carico il modello…", hint: "Trascina per ruotare, pizzica o usa la rotella per lo zoom.",
+    alt: "Vista tridimensionale dall’alto di Villa Franca: zona giorno con vetrata sul lago, tre camere e due bagni",
+    views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", lake: "Dal lago" }, viewsLegend: "Punto di vista",
+    rooms: [
+      ["Camera 1", "due letti singoli, portafinestra sulla terrazza vista lago"],
+      ["Camera 2", "letto matrimoniale, portafinestra sul balcone"],
+      ["Camera 3", "letto matrimoniale, scrivania"],
+      ["Bagno 1", "vasca, accanto alla camera 1"],
+      ["Bagno 2", "doccia e lavatrice, fra le camere 2 e 3"],
+      ["Zona giorno", "soggiorno, pranzo per sei e cucina in un unico ambiente con vetrata sul lago"],
+    ],
+    note: "Modello ricostruito dalla pianta di progetto; arredi indicativi.",
+  },
+  en: {
+    head: "The house in 3D", sub: "First floor · 3 bedrooms · 4 beds · 2 bathrooms",
+    open: "Explore in 3D", loading: "Loading the model…", hint: "Drag to rotate, pinch or scroll to zoom.",
+    alt: "Three-dimensional view from above of Villa Franca: living area with lake-facing windows, three bedrooms and two bathrooms",
+    views: { home: "Overview", top: "From above", beds: "Bedrooms", lake: "From the lake" }, viewsLegend: "Viewpoint",
+    rooms: [
+      ["Bedroom 1", "two single beds, French door onto the lake-view terrace"],
+      ["Bedroom 2", "double bed, French door onto the balcony"],
+      ["Bedroom 3", "double bed, desk"],
+      ["Bathroom 1", "bathtub, next to bedroom 1"],
+      ["Bathroom 2", "shower and washing machine, between bedrooms 2 and 3"],
+      ["Living area", "sitting room, dining for six and kitchen in one space with lake-facing windows"],
+    ],
+    note: "Model rebuilt from the architect’s floor plan; furnishings are indicative.",
+  },
+}[lang];
+const poster = `/img/villa-franca/3d/panoramica-${lang}`;
+---
+<section class="plan3d section" aria-labelledby="h-3d">
+  <div class="container">
+    <div class="p3-head">
+      <h2 id="h-3d">{s.head}</h2>
+      <p class="p3-sub">{s.sub}</p>
+    </div>
+
+    <div class="p3-stage" data-v3d data-lang={lang} data-loading={s.loading}>
+      <img class="p3-poster" src={`${poster}-s.jpg`} srcset={`${poster}-s.jpg 1200w, ${poster}.jpg 2400w`} sizes="(min-width: 1440px) 1312px, 100vw" width="2400" height="1500" alt={s.alt} loading="lazy" decoding="async" />
+      <button class="btn p3-open" type="button">{s.open}</button>
+      <fieldset class="p3-views" hidden>
+        <legend class="visually-hidden">{s.viewsLegend}</legend>
+        {Object.entries(s.views).map(([k, label], i) => (
+          <label><input type="radio" name="v3d-view" value={k} checked={i === 0} /><span>{label}</span></label>
+        ))}
+      </fieldset>
+    </div>
+    <p class="p3-hint" hidden>{s.hint}</p>
+
+    <dl class="p3-rooms">
+      {s.rooms.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+    <p class="p3-note">{s.note}</p>
+  </div>
+</section>
+
+<script>
+  import type { ViewName, Viewer } from "../scripts/villa3d";
+
+  for (const stage of document.querySelectorAll<HTMLElement>("[data-v3d]")) {
+    const open = stage.querySelector<HTMLButtonElement>(".p3-open")!;
+    const views = stage.querySelector<HTMLFieldSetElement>(".p3-views")!;
+    const hint = stage.parentElement!.querySelector<HTMLElement>(".p3-hint")!;
+    let viewer: Viewer | undefined;
+    open.addEventListener("click", async () => {
+      const label = open.textContent;
+      open.disabled = true;
+      open.textContent = stage.dataset.loading!;
+      try {
+        const { mountVilla } = await import("../scripts/villa3d");
+        viewer = mountVilla(stage, stage.dataset.lang as "it" | "en");
+        await viewer.ready;
+        stage.classList.add("is-live");
+        views.hidden = false;
+        hint.hidden = false;
+        open.remove();
+        (window as unknown as { __v3d?: Viewer }).__v3d = viewer;
+      } catch {
+        // WebGL non disponibile: resta l'immagine.
+        open.disabled = false;
+        open.textContent = label;
+      }
+    });
+    views.addEventListener("change", (e) => {
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      viewer?.setView((e.target as HTMLInputElement).value as ViewName, !reduce);
+    });
+  }
+</script>
+
+<style>
+  .p3-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-sm) var(--space-xl); padding-bottom: var(--space-md); border-bottom: var(--rule-head) solid var(--color-ink); }
+  .p3-sub { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+
+  .p3-stage { position: relative; margin-top: var(--space-lg); aspect-ratio: 16 / 10; background: var(--color-paper-2); border-radius: 2px; overflow: hidden; }
+  .p3-poster { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .p3-stage.is-live .p3-poster { display: none; }
+  .p3-open { position: absolute; left: 50%; bottom: var(--space-lg); transform: translateX(-50%); background: var(--color-paper); }
+  .p3-open:active { transform: translateX(-50%) translateY(1px); }
+  .p3-open:disabled { opacity: 1; background: var(--color-paper); color: var(--color-ink-2); cursor: progress; }
+  .p3-stage :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  .p3-stage :global(canvas:active) { cursor: grabbing; }
+
+  /* Etichette proiettate sul modello (create dallo script). */
+  .p3-stage :global(.v3d-labels) { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .p3-stage :global(.v3d-tag) {
+    position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px;
+    padding: 5px 9px 6px; border-radius: 3px; white-space: nowrap; line-height: 1.15; text-align: center;
+    background: var(--color-card); color: var(--color-ink); box-shadow: 0 0 0 1px oklch(30% 0.03 55 / 0.12), 0 4px 10px -4px oklch(30% 0.03 55 / 0.35);
+    font-size: clamp(0.6875rem, 0.95vw, 0.9375rem);
+  }
+  .p3-stage :global(.v3d-tag b) { font-weight: 600; }
+  .p3-stage :global(.v3d-tag span) { font-size: 0.86em; color: var(--color-ink-2); }
+  .p3-stage :global(.v3d-tag.is-bed) { background: var(--color-accent); color: var(--color-accent-ink); }
+  .p3-stage :global(.v3d-tag.is-bed span) { color: var(--color-accent-ink); }
+  .p3-stage :global(.v3d-tag.is-out) { background: transparent; box-shadow: none; color: var(--color-ink-2); }
+
+  .p3-views { position: absolute; z-index: var(--z-raised); left: var(--space-md); bottom: var(--space-md); display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin: 0; padding: 0; border: 0; }
+  .p3-views[hidden] { display: none; }
+  .p3-views label { position: relative; }
+  .p3-views input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .p3-views span {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-md);
+    border: var(--rule-hair) solid var(--color-rule); border-radius: 3px; background: var(--color-paper);
+    color: var(--color-ink-2); font-size: var(--text-sm); white-space: nowrap;
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  }
+  .p3-views label:hover span { border-color: var(--color-ink); }
+  .p3-views input:checked + span { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+  .p3-views input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+  .p3-hint { margin: var(--space-sm) 0 0; color: var(--color-muted); font-size: var(--text-sm); }
+  .p3-rooms { margin: var(--space-xl) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gap-columns); }
+  .p3-rooms div { padding-block: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+  .p3-rooms dt { color: var(--color-ink); }
+  .p3-rooms dd { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+  .p3-note { margin: var(--space-md) 0 0; color: var(--color-muted); font-size: var(--text-xs); }
+
+  @media (max-width: 60rem) {
+    .p3-stage.is-live { aspect-ratio: 1; }
+    .p3-rooms { grid-template-columns: minmax(0, 1fr); }
+    .p3-stage :global(.v3d-tag span) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .p3-views span { transition: none; } }
+</style>

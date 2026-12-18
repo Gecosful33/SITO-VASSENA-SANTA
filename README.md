@@ -58,6 +58,7 @@ Applicazione Access "Case vacanza admin" (self-hosted) sui percorsi `/admin` e `
 - Testi e servizi: `site/src/data/properties.ts`
 - Foto: `site/public/img/<slug>/…` e array `photos` (finché vuoto vengono mostrati pannelli segnaposto)
 - Brand e contatti: `site/src/config/brand.ts`
+- Pianta 3D di Villa Franca: geometria, arredi ed etichette in `site/src/scripts/villa3d.ts` (quote dalla tavola di progetto, piano primo); sezione in `site/src/components/FloorPlan3D.astro`. Dopo una modifica al modello, `npm run render:3d` rigenera le immagini in `site/public/img/villa-franca/3d/` (richiede Playwright con Chromium)
 - Pagine legali: `site/src/pages/it/termini.astro`, `site/src/pages/[lang]/privacy.astro` (bozze da validare)
 
 ## Note operative

@@ -11,7 +11,8 @@
     "db:migrate:local": "wrangler d1 migrations apply vacanze-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply vacanze-db --remote",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:kv": "node scripts/deploy-kv.mjs"
+    "deploy:kv": "node scripts/deploy-kv.mjs",
+    "render:3d": "npm run build && node scripts/render-3d.mjs"
   },
   "dependencies": {
     "hono": "^4.13.27"
@@ -21,7 +22,9 @@
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/inter-tight": "^5.3.1",
     "@fontsource/hanken-grotesk": "^5.3.1",
+    "@types/three": "^0.187.0",
     "astro": "^5.18.2",
+    "three": "^0.187.0",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7",
     "wrangler": "^4.175.0"
