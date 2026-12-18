@@ -7,10 +7,10 @@ interface Props { lang: Lang }
 const { lang } = Astro.props;
 const s = {
   it: {
-    head: "La casa in 3D", sub: "Piano primo · 3 camere · 4 letti · 2 bagni",
+    head: "La casa in 3D", sub: "Piano primo · 3 camere · 4 letti · 2 bagni · giardino sul lago",
     open: "Esplora in 3D", loading: "Carico il modello…", hint: "Trascina per ruotare, pizzica o usa la rotella per lo zoom.",
     alt: "Vista tridimensionale dall’alto di Villa Franca: zona giorno con vetrata sul lago, tre camere e due bagni",
-    views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", lake: "Dal lago" }, viewsLegend: "Punto di vista",
+    views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", lake: "Dal lago", garden: "Giardino e lago" }, viewsLegend: "Punto di vista",
     rooms: [
       ["Camera 1", "due letti singoli, portafinestra sulla terrazza vista lago"],
       ["Camera 2", "letto matrimoniale, portafinestra sul balcone"],
@@ -18,14 +18,17 @@ const s = {
       ["Bagno 1", "vasca, accanto alla camera 1"],
       ["Bagno 2", "doccia e lavatrice, fra le camere 2 e 3"],
       ["Zona giorno", "soggiorno, pranzo per sei e cucina in un unico ambiente con vetrata sul lago"],
+      ["Giardino", "prato fino al lago, pranzo all’aperto, solarium, barbecue e ping pong"],
+      ["Lago", "spiaggia privata con kayak e SUP, scaletta per il bagno"],
+      ["Arrivo", "parcheggio nella proprietà, scala esterna fino all’ingresso al piano primo"],
     ],
-    note: "Modello ricostruito dalla pianta di progetto; arredi indicativi.",
+    note: "Modello ricostruito dalla pianta e dalla planimetria di progetto; arredi, alberi e quote del terreno sono indicativi.",
   },
   en: {
-    head: "The house in 3D", sub: "First floor · 3 bedrooms · 4 beds · 2 bathrooms",
+    head: "The house in 3D", sub: "First floor · 3 bedrooms · 4 beds · 2 bathrooms · lakeside garden",
     open: "Explore in 3D", loading: "Loading the model…", hint: "Drag to rotate, pinch or scroll to zoom.",
     alt: "Three-dimensional view from above of Villa Franca: living area with lake-facing windows, three bedrooms and two bathrooms",
-    views: { home: "Overview", top: "From above", beds: "Bedrooms", lake: "From the lake" }, viewsLegend: "Viewpoint",
+    views: { home: "Overview", top: "From above", beds: "Bedrooms", lake: "From the lake", garden: "Garden and lake" }, viewsLegend: "Viewpoint",
     rooms: [
       ["Bedroom 1", "two single beds, French door onto the lake-view terrace"],
       ["Bedroom 2", "double bed, French door onto the balcony"],
@@ -33,8 +36,11 @@ const s = {
       ["Bathroom 1", "bathtub, next to bedroom 1"],
       ["Bathroom 2", "shower and washing machine, between bedrooms 2 and 3"],
       ["Living area", "sitting room, dining for six and kitchen in one space with lake-facing windows"],
+      ["Garden", "lawn down to the lake, outdoor dining, sun deck, barbecue and table tennis"],
+      ["Lake", "private beach with kayaks and SUP, ladder into the water"],
+      ["Arrival", "parking on the property, outdoor stairs up to the first-floor entrance"],
     ],
-    note: "Model rebuilt from the architect’s floor plan; furnishings are indicative.",
+    note: "Model rebuilt from the architect’s floor and site plans; furnishings, trees and ground levels are indicative.",
   },
 }[lang];
 const poster = `/img/villa-franca/3d/panoramica-${lang}`;
@@ -124,6 +130,7 @@ const poster = `/img/villa-franca/3d/panoramica-${lang}`;
   .p3-stage :global(.v3d-tag span) { font-size: 0.86em; color: var(--color-ink-2); }
   .p3-stage :global(.v3d-tag.is-bed) { background: var(--color-accent); color: var(--color-accent-ink); }
   .p3-stage :global(.v3d-tag.is-bed span) { color: var(--color-accent-ink); }
+  .p3-stage :global(.v3d-labels:not(.is-garden) .is-site), .p3-stage :global(.v3d-labels.is-garden .v3d-tag:not(.is-site)) { display: none; }
   .p3-stage :global(.v3d-tag.is-out) { background: transparent; box-shadow: none; color: var(--color-ink-2); }
 
   .p3-views { position: absolute; z-index: var(--z-raised); left: var(--space-md); bottom: var(--space-md); display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin: 0; padding: 0; border: 0; }

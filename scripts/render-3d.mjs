@@ -24,7 +24,7 @@ const base = `http://localhost:${server.address().port}`;
 
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const names = { home: "panoramica", top: "dall-alto", beds: "zona-notte", lake: "dal-lago" };
+const names = { home: "panoramica", top: "dall-alto", beds: "zona-notte", lake: "dal-lago", garden: "giardino-e-lago" };
 // Passata a 2x: quattro viste da 2400x1500 per lingua. Passata a 1x: solo il poster ridotto del sito.
 for (const [scale, suffix] of [[2, ""], [1, "-s"]]) {
   for (const lang of ["it", "en"]) {

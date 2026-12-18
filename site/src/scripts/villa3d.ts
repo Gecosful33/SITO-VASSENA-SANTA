@@ -5,16 +5,16 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { buildSite, SITE_BOUNDS, SITE_LABELS } from "./villa3d-site";
 
 export type Lang = "it" | "en";
-export type ViewName = "home" | "top" | "lake" | "beds";
+export type ViewName = "home" | "top" | "lake" | "beds" | "garden";
 
 // Il soffitto reale è a falda unica (2,86 m sul lato lago, 1,94 m sul lato opposto): qui i muri
 // sono sezionati a 1,35 m, come in un plastico, per lasciare vedere gli ambienti.
 const CUT = 1.35;
 const TALL = 1.7; // armadi, colonne e doccia: poco oltre il taglio, per non coprire le stanze
 const FLOOR_T = 0.3;
-const PLINTH = 1.55;
 
 type Rect = [number, number, number, number]; // x0, y0, x1, y1
 interface Opening { a: number; b: number; kind: "gap" | "window" | "glassdoor" | "door"; sill?: number; head?: number }
@@ -179,8 +179,7 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
   const wallPiece = (r: Rect, top: number | null, mat: THREE.Material) =>
     box(r[0], r[1], r[2], r[3], 0, top ?? CUT, [mat, mat, top === null ? M.cap : mat, mat, mat, mat]);
 
-  // --- basamento (accenno del piano terra) e solai
-  for (const [x0, y0, x1, y1] of SLAB) box(x0 + 0.12, y0 + 0.12, x1 - 0.12, y1 - 0.12, -PLINTH, -FLOOR_T, M.plinth);
+  // --- solai (il volume del piano terra è nel modulo delle aree esterne)
   for (const r of SLAB) box(r[0], r[1], r[2], r[3], -FLOOR_T, -0.02, M.wall);
   for (const r of MARBLE) floor(r, M.marble);
   for (const r of WOOD) floor(r, M.wood);
@@ -256,12 +255,14 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
   }
   chair(7.0, 7.0, "n", M.linen);
 
-  // --- scala esterna d'ingresso (rampa che sale al pianerottolo della porta)
+  // --- pianerottolo d'ingresso (le rampe della scala esterna sono nel modulo delle aree esterne)
   box(15.76, 0.67, 16.97, 2.22, -0.2, 0, M.stone);
-  const rise = PLINTH / 9;
-  for (let i = 0; i < 9; i++) box(15.76, 2.22 + i * 0.279, 16.97, 2.22 + (i + 1) * 0.279, -PLINTH, -(i + 1) * rise + 0.001, M.stone);
   rail(16.94, 0.67, 16.97, 2.22);
   rail(15.76, 0.67, 16.97, 0.7);
+
+  // --- giardino, lago, parcheggio
+  renderer.localClippingEnabled = true;
+  const site = buildSite(root);
 
   // --- arredi
   function bed(x0: number, y0: number, x1: number, y1: number, head: "n" | "s" | "e" | "w", pillows: 1 | 2) {
@@ -370,24 +371,19 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
   // --- luci
   scene.add(new THREE.HemisphereLight(0xffffff, 0xe6ddd0, 1.35));
   const sun = new THREE.DirectionalLight(0xfff3df, 2.0);
-  sun.position.set(3.5, 22, 11);
-  sun.target.position.set(7.9, 0, 3.1);
+  sun.position.set(2, 46, 14);
+  sun.target.position.set(9, -3, -10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
-  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 38, bottom: -38, near: 1, far: 110 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5;
   scene.add(sun, sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.16 }));
-  ground.position.set(8, -PLINTH, 3);
-  ground.receiveShadow = true;
-  scene.add(ground);
-
   // --- camera e viste
-  const camera = new THREE.PerspectiveCamera(28, 1, 0.5, 200);
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.5, 500);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI * 0.46;
-  controls.minDistance = 8; controls.maxDistance = 70;
+  controls.minDistance = 8; controls.maxDistance = 170;
   controls.zoomToCursor = true;
   // az: 0 = da "sotto" la tavola (lato monte) guardando il lago; el: elevazione in gradi.
   const VIEWS: Record<ViewName, { az: number; el: number }> = {
@@ -395,17 +391,19 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
     top: { az: 0, el: 89.5 },
     lake: { az: 162, el: 42 },
     beds: { az: 24, el: 58 },
+    garden: { az: 150, el: 36 },
   };
   // Ingombro da tenere sempre nell'inquadratura (terrazza, balcone e scala compresi).
-  const BOUNDS = new THREE.Box3(new THREE.Vector3(-0.4, -PLINTH, -1.8), new THREE.Vector3(17, CUT + 0.5, 8.15));
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? BOUNDS.max.x : BOUNDS.min.x, i & 2 ? BOUNDS.max.y : BOUNDS.min.y, i & 4 ? BOUNDS.max.z : BOUNDS.min.z));
+  const BOUNDS = new THREE.Box3(new THREE.Vector3(-0.4, -1.2, -1.8), new THREE.Vector3(17, CUT + 0.5, 8.15));
+  const cornersOf = (b: THREE.Box3) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
   const probe = new THREE.PerspectiveCamera();
   let anim = 0;
   /** Posizione e mira che inquadrano tutto il modello dalla direzione data, con un margine. */
   const poseOf = (name: ViewName) => {
     const az = THREE.MathUtils.degToRad(VIEWS[name].az), el = THREE.MathUtils.degToRad(VIEWS[name].el);
+    const bounds = name === "garden" ? SITE_BOUNDS : BOUNDS, corners = cornersOf(bounds);
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    const tgt = BOUNDS.getCenter(new THREE.Vector3());
+    const tgt = bounds.getCenter(new THREE.Vector3());
     let dist = 40;
     probe.fov = camera.fov; probe.aspect = camera.aspect; probe.near = 0.5; probe.far = 400;
     probe.updateProjectionMatrix();
@@ -421,11 +419,14 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
       tgt.addScaledVector(right, ((x0 + x1) / 2) * halfH * probe.aspect).addScaledVector(up, ((y0 + y1) / 2) * halfH);
       dist *= Math.max((x1 - x0) / 2, (y1 - y0) / 2) / 0.97;
     }
+    if (name === "garden") dist *= 0.96; // l'ingombro del lotto è un parallelepipedo largo: si può stringere
     return { pos: dir.multiplyScalar(dist).add(tgt), tgt };
   };
   let current: ViewName = "home";
   function setView(name: ViewName, animate = false) {
     current = name;
+    layer.classList.toggle("is-garden", name === "garden");
+    site.veg.visible = name === "garden";
     const { pos: to, tgt } = poseOf(name);
     cancelAnimationFrame(anim);
     if (!animate) { camera.position.copy(to); controls.target.copy(tgt); controls.update(); draw(); return; }
@@ -448,7 +449,8 @@ export function mountVilla(stage: HTMLElement, lang: Lang, opts: { labels?: bool
   const layer = document.createElement("div");
   layer.className = "v3d-labels";
   stage.append(layer);
-  const tags = (opts.labels === false ? [] : LABELS).map((l) => {
+  const all = [...LABELS, ...SITE_LABELS.map((l) => ({ ...l, kind: "site" }))];
+  const tags = (opts.labels === false ? [] : all).map((l) => {
     const el = document.createElement("div");
     el.className = `v3d-tag is-${l.kind}`;
     const [title, sub] = l[lang];
