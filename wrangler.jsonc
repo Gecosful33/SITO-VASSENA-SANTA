@@ -18,13 +18,17 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Dominio definitivo: la zona comoriviera.com deve essere attiva sullo stesso account del Worker.
+  "routes": [{ "pattern": "comoriviera.com", "custom_domain": true }],
+  // Resta attivo l'URL workers.dev (admin dietro Access) finché Access non copre il nuovo dominio.
+  "workers_dev": true,
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true },
   "vars": {
-    "SITE_URL": "https://case-vacanza.lario-tigullio.workers.dev",
+    "SITE_URL": "https://comoriviera.com",
     "BRAND_NAME": "Lario & Tigullio Homes",
-    "HOST_NOTIFY_EMAIL": "prenotazioni@example.it",
-    "EMAIL_FROM": "Lario & Tigullio Homes <prenotazioni@example.it>",
+    "HOST_NOTIFY_EMAIL": "prenotazioni@comoriviera.com",
+    "EMAIL_FROM": "Lario & Tigullio Homes <prenotazioni@comoriviera.com>",
     "ACCESS_TEAM_DOMAIN": "nameless-base-9b92.cloudflareaccess.com",
     "ACCESS_AUD": "0bdd36126fa87f9472a26860decd3b6a551c8048cdc1a7fa2b2a39e19959eb5e"
   }
