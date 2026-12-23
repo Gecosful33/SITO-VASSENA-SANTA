@@ -105,7 +105,7 @@ export const properties: Property[] = [
     name: "Casa Tigullio",
     place: { it: "Via Tigullio, Santa Margherita Ligure (GE)", en: "Via Tigullio, Santa Margherita Ligure (GE)" },
     short: { it: "Riviera ligure", en: "Italian Riviera" },
-    guests: 4,
+    guests: 6,
     bedrooms: 3,
     beds: 4,
     bathrooms: 2,

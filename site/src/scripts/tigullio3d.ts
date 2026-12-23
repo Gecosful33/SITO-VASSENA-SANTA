@@ -389,11 +389,10 @@ export function mountTigullio(stage: HTMLElement, lang: Lang): Viewer<ViewName> 
   box(14.13, 2.72, 14.5, 3.07, 0.3, 0.42, M.cream); box(14.13, 3.18, 14.5, 3.53, 0.3, 0.42, M.cream);
   box(11.0, 1.62, 11.58, 3.6, 0, TALL, M.white);
 
-  // Bagno 1 (accanto alla cucina): doccia in cristallo nell'angolo verso il disimpegno, colonna lavanderia,
+  // Bagno 1 (accanto alla cucina): doccia in cristallo nell'angolo verso il disimpegno (nulla accanto),
   // sanitari e mobile lavabo sulla parete opposta. Disposizione dallo schizzo dei lavori e dalle foto.
   box(7.31, 2.7, 8.0, 3.61, 0, 0.06, M.white);
   box(7.98, 2.7, 8.0, 3.61, 0.06, TALL, M.glass); box(7.31, 2.7, 8.0, 2.72, 0.06, TALL, M.glass);
-  box(7.31, 2.06, 7.91, 2.66, 0, 0.86, M.white, 0.03); box(7.31, 1.62, 7.75, 2.02, 0, 0.86, M.white, 0.02);
   toilet(9.05, 1.95, "e"); bidet(9.05, 2.45, "e");
   vanity(8.56, 2.95, 9.05, 3.6);
   // Bagno 2 (accanto alla camera 3): vasca sotto la finestra, bidet a sinistra, WC e mobile lavabo a destra.
