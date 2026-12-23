@@ -62,7 +62,8 @@ Applicazione Access "Case vacanza admin" (self-hosted) sui percorsi `/admin` e `
 - Testi e servizi: `site/src/data/properties.ts`
 - Foto: `site/public/img/<slug>/…` e array `photos` (finché vuoto vengono mostrati pannelli segnaposto)
 - Brand e contatti: `site/src/config/brand.ts`
-- Pianta 3D di Villa Franca: geometria, arredi ed etichette in `site/src/scripts/villa3d.ts` (quote dalla tavola di progetto, piano primo) e aree esterne in `site/src/scripts/villa3d-site.ts` (lotto, giardino e lago dalla planimetria generale 1:500 e dalle foto); sezione in `site/src/components/FloorPlan3D.astro`. Dopo una modifica al modello, `npm run render:3d` rigenera le immagini in `site/public/img/villa-franca/3d/` (richiede Playwright con Chromium)
+- Pianta 3D di Villa Franca: geometria, arredi ed etichette in `site/src/scripts/villa3d.ts` (quote dalla tavola di progetto, piano primo) e aree esterne in `site/src/scripts/villa3d-site.ts` (lotto, giardino e lago dalla planimetria generale 1:500 e dalle foto); sezione in `site/src/components/FloorPlan3D.astro`. Dopo una modifica al modello, `npm run render:3d` rigenera le immagini in `site/public/img/<casa>/3d/` (richiede Playwright con Chromium); per una sola casa: `npm run build && node scripts/render-3d.mjs tigullio`
+- Pianta 3D di Casa Tigullio: appartamento, terrazzo e poggiolo in `site/src/scripts/tigullio3d.ts` (quote lette dalla planimetria catastale 1:100, arredi dalle foto); palazzo, edifici vicini e collina di Nozarego in `site/src/scripts/tigullio3d-site.ts` (indicativi). Stessa sezione `FloorPlan3D.astro`, che sceglie il modello dallo `slug`.
 - Pagine legali: `site/src/pages/it/termini.astro`, `site/src/pages/[lang]/privacy.astro` (bozze da validare)
 
 ## Note operative
