@@ -52,10 +52,14 @@ async function fromKv(req: Request, env: Env): Promise<Response> {
     if (body === null) return new Response("Not Found", { status: 404 });
   }
   const ext = file.split(".").pop()!.toLowerCase();
-  const immutable = /^(_astro|fonts|img)\//.test(file);
+  // Cache di un anno solo dove l'URL cambia col contenuto: _astro (hash nel nome) e immagini con ?v=
+  // (site/src/lib/img.ts). I font non cambiano. Le immagini senza ?v= si riverificano ogni giorno.
+  const isImg = file.startsWith("img/");
+  const immutable = /^(_astro|fonts)\//.test(file) || (isImg && url.searchParams.has("v"));
+  const cache = immutable ? "public, max-age=31536000, immutable" : isImg ? "public, max-age=86400" : "public, max-age=0, must-revalidate";
   const headers = new Headers({
     "content-type": TYPES[ext] ?? "application/octet-stream",
-    "cache-control": immutable && status === 200 ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate",
+    "cache-control": status === 200 ? cache : "public, max-age=0, must-revalidate",
     "x-content-type-options": "nosniff",
   });
   return new Response(req.method === "HEAD" ? null : body, { status, headers });

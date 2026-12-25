@@ -2,6 +2,7 @@
 // A photograph of one of the homes, hung as a print. The figure owns the ratio; the image fills it.
 import type { Property } from "../data/properties";
 import type { Lang } from "../i18n/ui";
+import { img } from "../lib/img";
 interface Props {
   p: Property;
   i: number;
@@ -21,7 +22,7 @@ const [w, h] = p.slug === "tigullio" ? [1280, 853] : [1440, 960];
   <figure class={`print ${cls}`} style={`--ratio:${ratio}`}>
     <div data-slot={`${p.slug}-${i}`} data-alt={ph.alt[lang]}>
       <img
-        src={ph.src}
+        src={img(ph.src)}
         width={w}
         height={h}
         alt={ph.alt[lang]}
