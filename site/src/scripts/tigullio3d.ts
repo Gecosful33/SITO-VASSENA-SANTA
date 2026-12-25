@@ -1,4 +1,4 @@
-// Modello 3D di Casa Tigullio (via Tigullio 9, quinto piano), ricostruito dalla planimetria catastale
+// Modello 3D di Fiori del Tigullio (via Tigullio 9, quinto piano), ricostruito dalla planimetria catastale
 // in scala 1:100 e arredato come nelle foto dell'annuncio. Unità: metri.
 // Pianta: X verso destra, Y verso il basso della planimetria; il poggiolo e la collina di Nozarego
 // sono in alto (Y piccolo), il terrazzo in basso. Le quote sono lette dal disegno, non rilevate.
@@ -73,10 +73,10 @@ export const LABELS: Label[] = [
   { at: [2.4, 3.15, 1.4], kind: "room", views: IN, it: ["Pranzo", "tavolo per 4"], en: ["Dining", "table for 4"] },
   { at: [5.75, 2.2, 1.5], kind: "room", views: IN, it: ["Cucina", "a vista, con penisola"], en: ["Kitchen", "open plan, with peninsula"] },
   { at: [9.0, 9.35, 0.9], kind: "room", views: OUT, it: ["Terrazzo", "pergola, pranzo per 6, sdraio"], en: ["Terrace", "pergola, dining for 6, loungers"] },
-  { at: [3.2, 0.55, 1.2], kind: "room", views: IN, it: ["Poggiolo", "dalla cucina · vista collina"], en: ["Balcony", "off the kitchen · hill view"] },
+  { at: [3.2, 0.55, 1.2], kind: "room", views: ["home", "top"], it: ["Poggiolo", "dalla cucina · vista collina"], en: ["Balcony", "off the kitchen · hill view"] },
   { at: [-0.5, 2.6, 0.9], kind: "out", views: IN, it: ["Ingresso"], en: ["Entrance"] },
   { at: [8, -108, hillAt(8, -108) + 9], kind: "room", views: ["home", "hill"], it: ["Collina di Nozarego"], en: ["Nozarego hill"] },
-  { at: [7.5, 5, 2.4], kind: "room", views: ["hill", "terrace"], it: ["Casa Tigullio", "quinto piano"], en: ["Casa Tigullio", "fifth floor"] },
+  { at: [7.5, 5, 2.4], kind: "room", views: ["hill", "terrace"], it: ["Fiori del Tigullio", "quinto piano"], en: ["Fiori del Tigullio", "fifth floor"] },
 ];
 
 const C = {
