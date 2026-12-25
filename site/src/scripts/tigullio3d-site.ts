@@ -1,4 +1,4 @@
-// Contesto di Casa Tigullio: il palazzo sotto l'appartamento (quinto piano), gli edifici vicini e la
+// Contesto di Fiori del Tigullio: il palazzo sotto l'appartamento (quinto piano), gli edifici vicini e la
 // collina di Nozarego che sale dietro la casa, oltre il poggiolo. Dalle foto dell'annuncio si ricava
 // solo l'impressione d'insieme: distanze, edifici, ville e alberi sono indicativi e ravvicinati come
 // in un plastico. Stesse coordinate della pianta: X verso destra, Y verso il terrazzo; la collina è a

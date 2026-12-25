@@ -51,7 +51,7 @@ const models = {
     dir: "tigullio",
     it: {
       head: "La casa in 3D", sub: "Quinto piano con ascensore · 3 camere · 4 letti · 2 bagni · terrazzo e poggiolo",
-      alt: "Vista tridimensionale di Casa Tigullio: soggiorno con cucina a vista, tre camere, due bagni, il terrazzo con la pergola e, dietro la casa, la collina di Nozarego",
+      alt: "Vista tridimensionale di Fiori del Tigullio: soggiorno con cucina a vista, tre camere, due bagni, il terrazzo con la pergola e, dietro la casa, la collina di Nozarego",
       views: { home: "Panoramica", top: "Dall’alto", beds: "Zona notte", terrace: "Terrazzo", hill: "Collina di Nozarego" },
       rooms: [
         ["Camera 1", "letto matrimoniale, armadio a muro, portafinestra sul terrazzo"],
@@ -68,7 +68,7 @@ const models = {
     },
     en: {
       head: "The apartment in 3D", sub: "Fifth floor with lift · 3 bedrooms · 4 beds · 2 bathrooms · terrace and balcony",
-      alt: "Three-dimensional view of Casa Tigullio: living room with open kitchen, three bedrooms, two bathrooms, the terrace with its pergola and, behind the house, the Nozarego hill",
+      alt: "Three-dimensional view of Fiori del Tigullio: living room with open kitchen, three bedrooms, two bathrooms, the terrace with its pergola and, behind the house, the Nozarego hill",
       views: { home: "Overview", top: "From above", beds: "Bedrooms", terrace: "Terrace", hill: "Nozarego hill" },
       rooms: [
         ["Bedroom 1", "double bed, built-in wardrobe, French door onto the terrace"],
@@ -163,20 +163,22 @@ const poster = `/img/${models.dir}/3d/panoramica-${lang}`;
   .p3-stage :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   .p3-stage :global(canvas:active) { cursor: grabbing; }
 
-  /* Etichette proiettate sul modello (create dallo script). */
+  /* Etichette proiettate sul modello (create dallo script): piccole e traslucide, senza sfocatura,
+     così il modello si vede attraverso; l'alone chiaro tiene leggibile il testo su ogni fondo. */
   .p3-stage :global(.v3d-labels) { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .p3-stage :global(.v3d-tag) {
-    position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px;
-    padding: 5px 9px 6px; border-radius: 3px; white-space: nowrap; line-height: 1.15; text-align: center;
-    background: var(--color-card); color: var(--color-ink); box-shadow: 0 0 0 1px oklch(30% 0.03 55 / 0.12), 0 4px 10px -4px oklch(30% 0.03 55 / 0.35);
-    font-size: clamp(0.6875rem, 0.95vw, 0.9375rem);
+    --tag-halo: var(--color-card);
+    position: absolute; left: 0; top: 0; display: grid; justify-items: center;
+    padding: 1px 4px 2px; border-radius: 3px; white-space: nowrap; line-height: 1.15; text-align: center;
+    background: color-mix(in oklab, var(--color-card) 30%, transparent); color: var(--color-ink);
+    text-shadow: 0 0 1px var(--tag-halo), 0 0 2px var(--tag-halo), 0 0 2px var(--tag-halo), 0 0 3px var(--tag-halo), 0 0 4px var(--tag-halo);
+    font-size: clamp(0.625rem, 0.8vw, 0.75rem);
   }
   .p3-stage :global(.v3d-tag b) { font-weight: 600; }
-  .p3-stage :global(.v3d-tag span) { font-size: 0.86em; color: var(--color-ink-2); }
-  .p3-stage :global(.v3d-tag.is-bed) { background: var(--color-accent); color: var(--color-accent-ink); }
-  .p3-stage :global(.v3d-tag.is-bed span) { color: var(--color-accent-ink); }
+  .p3-stage :global(.v3d-tag span) { font-size: 0.84em; font-weight: 500; }
+  .p3-stage :global(.v3d-tag.is-bed) { color: var(--color-accent); }
   .p3-stage :global(.v3d-labels:not(.is-garden) .is-site), .p3-stage :global(.v3d-labels.is-garden .v3d-tag:not(.is-site)) { display: none; }
-  .p3-stage :global(.v3d-tag.is-out) { background: transparent; box-shadow: none; color: var(--color-ink-2); }
+  .p3-stage :global(.v3d-tag.is-out) { background: transparent; }
 
   .p3-views { position: absolute; z-index: var(--z-raised); left: var(--space-md); bottom: var(--space-md); display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin: 0; padding: 0; border: 0; }
   .p3-views[hidden] { display: none; }
