@@ -4,6 +4,7 @@
 import { gallery, type GalleryCat } from "../data/gallery";
 import type { Property } from "../data/properties";
 import { ui, type Lang } from "../i18n/ui";
+import { img } from "../lib/img";
 
 interface Props { p: Property; lang: Lang }
 const { p, lang } = Astro.props;
@@ -18,7 +19,7 @@ const firstOf = new Set(cats.map((c) => photos.find((x) => x.cat === c)!.n));
 // In "Tutte" si vedono le prime cinque foto di ogni ambiente; le altre col pulsante.
 const extra = new Set(cats.flatMap((c) => photos.filter((x) => x.cat === c).slice(5).map((x) => x.n)));
 const base = `/img/${p.slug}/g/`;
-const pad = (n: number) => String(n).padStart(3, "0");
+const file = (n: number, size = "") => img(`${base}${String(n).padStart(3, "0")}${size}.jpg`);
 const alt = (x: (typeof photos)[number]) => x[lang] ?? `${p.name}: ${label[x.cat].toLowerCase()}`;
 const strings = { of: t.galOf, close: t.galClose, prev: t.galPrev, next: t.galNext };
 const cap = (x: (typeof photos)[number]) => x[lang] ?? label[x.cat];
@@ -41,10 +42,10 @@ const cap = (x: (typeof photos)[number]) => x[lang] ?? label[x.cat];
     <ul class="mosaic" role="list">
       {photos.map((x) => (
         <li class:list={["tile", { lead: firstOf.has(x.n), extra: extra.has(x.n) }]} data-cat={x.cat}>
-          <a href={`${base}${pad(x.n)}.jpg`} data-cap={cap(x)}>
+          <a href={file(x.n)} data-cap={cap(x)}>
             <img
-              src={`${base}${pad(x.n)}-s.jpg`}
-              srcset={`${base}${pad(x.n)}-s.jpg 800w, ${base}${pad(x.n)}.jpg 1600w`}
+              src={file(x.n, "-s")}
+              srcset={`${file(x.n, "-s")} 800w, ${file(x.n)} 1600w`}
               sizes={firstOf.has(x.n) ? "(min-width: 60rem) 50vw, 100vw" : "(min-width: 60rem) 25vw, 50vw"}
               width={x.w}
               height={x.h}

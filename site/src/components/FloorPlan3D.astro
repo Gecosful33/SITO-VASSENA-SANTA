@@ -2,6 +2,7 @@
 // Pianta 3D di una casa: immagine statica finché l'ospite non chiede il modello,
 // poi three.js viene caricato a richiesta (non pesa sul primo caricamento della pagina).
 import type { Lang } from "../i18n/ui";
+import { img } from "../lib/img";
 
 interface Props { lang: Lang; slug: "villa-franca" | "tigullio" }
 const { lang, slug } = Astro.props;
@@ -86,7 +87,8 @@ const models = {
   },
 }[slug];
 const s = { ...common, ...models[lang] };
-const poster = `/img/${models.dir}/3d/panoramica-${lang}`;
+const poster = img(`/img/${models.dir}/3d/panoramica-${lang}.jpg`);
+const posterSmall = img(`/img/${models.dir}/3d/panoramica-${lang}-s.jpg`);
 ---
 <section class="plan3d section" aria-labelledby="h-3d">
   <div class="container">
@@ -96,7 +98,7 @@ const poster = `/img/${models.dir}/3d/panoramica-${lang}`;
     </div>
 
     <div class="p3-stage" data-v3d data-model={slug} data-lang={lang} data-loading={s.loading}>
-      <img class="p3-poster" src={`${poster}-s.jpg`} srcset={`${poster}-s.jpg 1200w, ${poster}.jpg 2400w`} sizes="(min-width: 1440px) 1312px, 100vw" width="2400" height="1500" alt={s.alt} loading="lazy" decoding="async" />
+      <img class="p3-poster" src={posterSmall} srcset={`${posterSmall} 1200w, ${poster} 2400w`} sizes="(min-width: 1440px) 1312px, 100vw" width="2400" height="1500" alt={s.alt} loading="lazy" decoding="async" />
       <button class="btn p3-open" type="button">{s.open}</button>
       <fieldset class="p3-views" hidden>
         <legend class="visually-hidden">{s.viewsLegend}</legend>
