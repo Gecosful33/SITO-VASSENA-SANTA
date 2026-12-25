@@ -35,6 +35,7 @@ export interface Property {
   nearby: Record<Lang, [string, string][]>;
   photos: Photo[];
   cin?: string;
+  logo?: { src: string; width: number; height: number };
 }
 
 const v = (n: string) => `/img/villa-franca/${n}.jpg`;
@@ -99,6 +100,8 @@ export const properties: Property[] = [
       { src: v("04"), alt: { it: "La cucina bianca attrezzata", en: "The white equipped kitchen" }, caption: { it: "Cucina", en: "Kitchen" } },
       { src: v("08"), alt: { it: "Il bagno con lavatrice", en: "The bathroom with washing machine" }, caption: { it: "Bagno", en: "Bathroom" } },
     ],
+    cin: "IT097060C2ZITYRFO7",
+    logo: { src: "/img/villa-franca/logo", width: 900, height: 433 },
   },
   {
     slug: "tigullio",
@@ -157,6 +160,7 @@ export const properties: Property[] = [
       { src: t("02"), alt: { it: "Il corridoio con mobili antichi", en: "The hallway with antique furniture" }, caption: { it: "Ingresso", en: "Hallway" } },
       { src: t("07"), alt: { it: "Uno dei due bagni", en: "One of the two bathrooms" }, caption: { it: "Bagno", en: "Bathroom" } },
     ],
+    cin: "IT010054C2L9NEVZW5",
   },
 ];
 
