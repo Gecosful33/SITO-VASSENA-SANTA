@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcal, eventsToNights, parseIcal } from "../src/worker/ical";
+import { buildIcal, eventsToNights, icalExportSources, parseIcal } from "../src/worker/ical";
 
 const airbnb = [
   "BEGIN:VCALENDAR",
@@ -36,5 +36,23 @@ describe("ical", () => {
     const out = buildIcal("Test, cal", [{ uid: "x@direct", start: "2027-03-01", end: "2027-03-04" }]);
     expect(out).toContain("DTSTART;VALUE=DATE:20270301");
     expect(parseIcal(out)[0]).toMatchObject({ start: "2027-03-01", end: "2027-03-04" });
+  });
+
+  it("export: le fonti di sempre, senza rimandare a un portale i suoi stessi eventi", () => {
+    expect(icalExportSources()).toEqual(["manual", "airbnb", "booking"]);
+    expect(icalExportSources("airbnb")).toEqual(["manual", "booking"]);
+    expect(icalExportSources("booking")).toEqual(["manual", "airbnb"]);
+    expect(icalExportSources("altro")).toEqual(["manual", "airbnb", "booking"]);
+  });
+
+  it("export per il gestore: solo i blocchi manuali (più le prenotazioni dirette)", () => {
+    expect(icalExportSources("krossbooking")).toEqual(["manual"]);
+  });
+
+  it("export: le notti arrivate dall'app (krossbooking, famiglia) non escono mai", () => {
+    for (const target of [undefined, "airbnb", "booking", "krossbooking", "famiglia", ""]) {
+      expect(icalExportSources(target)).not.toContain("krossbooking");
+      expect(icalExportSources(target)).not.toContain("famiglia");
+    }
   });
 });

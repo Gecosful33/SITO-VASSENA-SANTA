@@ -2,4 +2,5 @@ STRIPE_SECRET_KEY=sk_test_xxx
 STRIPE_WEBHOOK_SECRET=whsec_xxx
 RESEND_API_KEY=
 ICAL_EXPORT_TOKEN=cambia-questo-token-lungo-e-casuale
+CASECAL_SYNC_TOKEN=cambia-anche-questo-token-lungo-e-casuale
 DEV_ADMIN_BYPASS=1

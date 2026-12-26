@@ -15,4 +15,5 @@ export interface Env {
   STRIPE_WEBHOOK_SECRET: string;
   RESEND_API_KEY?: string;
   ICAL_EXPORT_TOKEN: string;
+  CASECAL_SYNC_TOKEN?: string; // token con cui l'app «Calendario case» spinge i calendari su /api/sync/casecal
 }
