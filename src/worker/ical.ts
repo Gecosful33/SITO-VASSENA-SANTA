@@ -54,6 +54,19 @@ export function eventsToNights(events: IcalEvent[]): Map<string, string> {
   return nights;
 }
 
+/**
+ * Fonti di blocked_dates incluse nell'export iCal, secondo il destinatario (?for=…).
+ * - airbnb | booking: tutto tranne gli eventi che arrivano da quel portale (non glieli si rimanda indietro).
+ * - krossbooking (per il gestore): solo i blocchi manuali; alle prenotazioni di Airbnb e Booking pensa già
+ *   il suo channel manager.
+ * 'krossbooking' e 'famiglia' non si esportano MAI: arrivano dall'app che legge il gestionale, e rimandarle
+ * fuori le farebbe tornare indietro come blocchi impossibili da togliere.
+ */
+export function icalExportSources(target?: string): string[] {
+  if (target === "krossbooking") return ["manual"];
+  return ["manual", "airbnb", "booking"].filter((s) => s !== target);
+}
+
 function compact(iso: string): string {
   return iso.replaceAll("-", "");
 }

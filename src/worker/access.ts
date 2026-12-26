@@ -56,3 +56,25 @@ export async function verifyAccess(req: Request, env: Env): Promise<string | nul
     return null;
   }
 }
+
+/**
+ * Difesa da CSRF per le chiamate admin che modificano dati (POST, PUT, DELETE).
+ * Il cookie di Cloudflare Access può viaggiare anche con una richiesta partita da un altro sito: dipende dal
+ * suo attributo SameSite, che si imposta nel pannello di Access e che il codice non controlla. Una pagina
+ * esterna potrebbe quindi far approvare o rifiutare una richiesta a un proprietario già autenticato.
+ * Si accetta solo ciò che la pagina admin stessa può inviare:
+ * - Content-Type application/json: un modulo HTML non può usarlo, e da un altro sito fetch() dovrebbe prima
+ *   superare un preflight CORS, che questo Worker non concede;
+ * - Sec-Fetch-Site, che il browser compila da sé e una pagina non può falsificare, deve dire "same-origin";
+ * - dove manca (browser datati), Origin deve coincidere con l'origine della richiesta. I browser lo mettono
+ *   su ogni POST che parte da un altro sito.
+ * Senza nessuno dei due la richiesta non viene da un browser (curl, script): lì non c'è cookie da sfruttare.
+ */
+export function isSameOriginWrite(req: Request): boolean {
+  const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") return false;
+  const fetchSite = req.headers.get("Sec-Fetch-Site");
+  if (fetchSite != null) return fetchSite === "same-origin";
+  const origin = req.headers.get("Origin");
+  return origin == null || origin === new URL(req.url).origin;
+}

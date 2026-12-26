@@ -5,12 +5,25 @@ import { ui, altLang, confirmPath, type Lang } from "../i18n/ui";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = ui[lang];
-const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFailed, code: t.bookingCode, guests: t.guests, total: t.total, home: t.home };
+// Un messaggio per ogni stato della richiesta (vedi src/worker/flow.ts).
+const s = {
+  request: t.confirmRequest, approved: t.confirmApproved, paid: t.confirmPaid, declined: t.confirmDeclined,
+  expired: t.confirmExpired, cancelled: t.confirmCancelled, pending: t.confirmPending, pendingLong: t.confirmPendingLong,
+  failed: t.confirmFailed, payUnavailable: t.errors.PAYMENT_UNAVAILABLE,
+  code: t.bookingCode, guests: t.guests, total: t.total, home: t.home, replyBy: t.confirmReplyBy, payBy: t.confirmPayBy,
+  italianTime: t.italianTime,
+};
 ---
 <Base lang={lang} title={`${t.confirmTitle} ${BRAND.name}`} altHref={confirmPath(altLang(lang))}>
   <section class="section container confirm" data-lang={lang} data-i18n={JSON.stringify(s)}>
     <h1>{t.confirmTitle}</h1>
-    <p class="msg" data-msg aria-live="polite">{t.confirmPending}</p>
+    <p class="msg" data-msg aria-live="polite">{t.confirmLoading}</p>
+    <p class="err" data-err role="alert" hidden></p>
+    <div class="pay" data-pay hidden>
+      <p class="due" data-due></p>
+      <a class="btn paynow" data-paylink href="#">{t.payNow}</a>
+      <p class="secure">{t.paySecure}</p>
+    </div>
     <dl data-details hidden></dl>
     <a class="btn ghost" href={`/${lang}/`}>{t.backHome}</a>
   </section>
@@ -18,31 +31,73 @@ const s = { paid: t.confirmPaid, pending: t.confirmPending, failed: t.confirmFai
 <style>
   .confirm { display: grid; gap: var(--space-lg); justify-items: start; padding-top: var(--space-3xl); }
   .msg { font-size: var(--text-lead); color: var(--color-ink); max-width: 44ch; }
+  .err { color: var(--color-error); max-width: 44ch; }
   dl { display: grid; grid-template-columns: max-content 1fr; width: min(100%, 40rem); margin: var(--space-lg) 0; border-top: var(--rule-head) solid var(--color-ink); }
   dl :global(dt), dl :global(dd) { padding: var(--space-sm) var(--space-lg) var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); margin: 0; }
   dl :global(dt) { font-size: var(--text-sm); color: var(--color-muted); }
   dl :global(dd) { color: var(--color-ink); }
+  .pay { display: grid; gap: var(--space-sm); justify-items: start; }
+  .due { color: var(--color-ink); max-width: 44ch; }
+  .due :global(strong) { font-weight: 600; }
+  /* L'unica azione che conta in questa pagina: piena, in inchiostro. */
+  .paynow { min-width: min(100%, 18rem); background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
+  .paynow:hover { background: transparent; color: var(--color-ink); }
+  .secure { font-size: var(--text-sm); color: var(--color-muted); }
 </style>
 <script>
+  type Booking = {
+    id: string; status: string; property?: string; checkIn: string; checkOut: string; guests: number; total: number;
+    replyBy?: number; payBy?: number; payUrl?: string;
+  };
   const root = document.querySelector<HTMLElement>("[data-i18n]")!;
   const s = JSON.parse(root.dataset.i18n!);
   const lang = root.dataset.lang!;
-  const id = new URLSearchParams(location.search).get("id");
+  const query = new URLSearchParams(location.search);
+  const id = query.get("id");
+  const fromStripe = query.has("pagato"); // ritorno da un pagamento riuscito: il webhook può metterci qualche secondo
   const msg = root.querySelector("[data-msg]")!;
   const dl = root.querySelector<HTMLElement>("[data-details]")!;
-  const eur = (c: number) => new Intl.NumberFormat(lang === "en" ? "en-GB" : "it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+  const pay = root.querySelector<HTMLElement>("[data-pay]")!;
+  const locale = lang === "en" ? "en-GB" : "it-IT";
+  const eur = (c: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(c / 100);
+  const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  /** Scadenze sempre nel fuso italiano, nella lingua della pagina. */
+  const when = (ms: number) =>
+    `${new Intl.DateTimeFormat(locale, { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(ms)} (${s.italianTime})`;
+
+  if (query.get("errore") === "pagamento") {
+    const e = root.querySelector<HTMLElement>("[data-err]")!;
+    e.textContent = s.payUnavailable; e.hidden = false;
+  }
+
+  function details(b: Booking) {
+    const rows: [string, unknown][] = [[s.home, b.property], [s.code, b.id.slice(0, 8).toUpperCase()], ["Check-in", b.checkIn], ["Check-out", b.checkOut], [s.guests, b.guests], [s.total, eur(b.total)]];
+    if (b.status === "request" && b.replyBy) rows.push([s.replyBy, when(b.replyBy)]);
+    dl.hidden = false;
+    dl.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  }
+
   let tries = 0;
   async function poll() {
     if (!id) { msg.textContent = s.failed; return; }
     const r = await fetch(`/api/bookings/${encodeURIComponent(id)}`);
     if (!r.ok) { msg.textContent = s.failed; return; }
-    const b = await r.json();
-    dl.hidden = false;
-    dl.innerHTML = [[s.home, b.property], [s.code, b.id.slice(0, 8).toUpperCase()], ["Check-in", b.checkIn], ["Check-out", b.checkOut], [s.guests, b.guests], [s.total, eur(b.total)]]
-      .map(([k, v]) => `<dt>${k}</dt><dd>${String(v).replace(/</g, "&lt;")}</dd>`).join("");
-    if (b.status === "paid") msg.textContent = s.paid;
-    else if (b.status === "hold" && tries++ < 20) setTimeout(poll, 2000); // attesa webhook Stripe
-    else msg.textContent = s.failed;
+    const b: Booking = await r.json();
+    details(b);
+    pay.hidden = true;
+    // In attesa del webhook Stripe: vecchio 'hold', oppure 'approved' subito dopo il pagamento
+    // (o con la scadenza appena passata mentre una sessione Stripe è ancora aperta).
+    const awaitingWebhook = b.status === "hold" || (b.status === "approved" && (fromStripe || !b.payUrl));
+    if (awaitingWebhook) {
+      if (tries++ < 20) { msg.textContent = s.pending; setTimeout(poll, 2000); }
+      else msg.textContent = s.pendingLong;
+    } else if (b.status === "approved") {
+      msg.textContent = s.approved;
+      // Importo e scadenza accanto al pulsante: è tutto ciò che serve per decidere di pagare.
+      root.querySelector("[data-due]")!.innerHTML = `${esc(s.total)} <strong>${esc(eur(b.total))}</strong> · ${esc(s.payBy)} <strong>${esc(when(b.payBy!))}</strong>`;
+      root.querySelector<HTMLAnchorElement>("[data-paylink]")!.href = b.payUrl!;
+      pay.hidden = false;
+    } else msg.textContent = s[b.status] ?? s.failed;
   }
   poll();
 </script>
