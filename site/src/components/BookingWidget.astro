@@ -8,7 +8,7 @@ const t = ui[lang];
 const strings = {
   months: t.months, weekdays: t.weekdays, selectDates: t.selectDates, selectCheckout: t.selectCheckout,
   nights: t.nights, night: t.night, accommodation: t.accommodation, cleaning: t.cleaning,
-  touristTax: t.touristTax, total: t.total, errors: t.errors, loading: t.loading, cancelledMsg: t.cancelledMsg,
+  touristTax: t.touristTax, total: t.total, errors: t.errors, loading: t.loading,
   unavailable: t.unavailable,
 };
 const chevron = "M9 6l6 6-6 6";
@@ -19,7 +19,6 @@ const chevron = "M9 6l6 6-6 6";
       <h2 id="h-book">{t.availability}</h2>
       <p class="hint lead" data-hint aria-live="polite">{t.selectDates}</p>
     </div>
-    <p class="notice" data-notice role="status" hidden></p>
     <div class="bgrid">
       <div class="cal-wrap">
         <div class="cal-nav">
@@ -56,8 +55,8 @@ const chevron = "M9 6l6 6-6 6";
           <label><span class="lbl">{t.phone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" /></label>
           <label><span class="lbl">{t.notes}</span><textarea name="notes" rows="2" maxlength="1000"></textarea></label>
           <label class="check"><input type="checkbox" name="acceptTerms" required /> <span set:html={t.acceptTerms} /></label>
-          <button class="btn pay" type="submit">{t.payNow}</button>
-          <p class="secure">{t.secure}</p>
+          <button class="btn pay" type="submit">{t.sendRequest}</button>
+          <p class="secure">{t.requestNote}</p>
         </fieldset>
       </form>
     </div>
@@ -69,7 +68,6 @@ const chevron = "M9 6l6 6-6 6";
   .bhead { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); align-items: baseline; margin-bottom: var(--space-2xl); }
   .hint { color: var(--color-ink-2); }
   @media (max-width: 60rem) { .bhead { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } }
-  .notice { background: var(--color-note); padding: var(--space-md) var(--space-lg); margin: 0 0 var(--space-xl); color: var(--color-ink); }
   .bgrid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-3xl); align-items: start; }
   @media (max-width: 60rem) { .bgrid { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); } }
 
@@ -156,7 +154,8 @@ const chevron = "M9 6l6 6-6 6";
   .check { display: flex; gap: var(--space-sm); align-items: flex-start; font-size: var(--text-sm); color: var(--color-ink-2); }
   .check input { width: 20px; height: 20px; margin-top: var(--space-3xs); accent-color: var(--color-ink); flex-shrink: 0; }
   .check :global(a) { color: var(--color-ink); text-decoration-color: var(--color-accent); }
-  .pay { width: 100%; margin-top: var(--space-xs); }
+  /* L'etichetta "Invia richiesta di prenotazione" può andare a capo sugli schermi stretti. */
+  .pay { width: 100%; margin-top: var(--space-xs); white-space: normal; text-align: center; line-height: 1.25; padding-block: var(--space-xs); }
   .secure { font-size: var(--text-sm); color: var(--color-muted); }
   .quote :global(table) { width: 100%; border-collapse: collapse; }
   .quote :global(td) { padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-card-edge); color: var(--color-ink-2); }
@@ -188,10 +187,6 @@ const chevron = "M9 6l6 6-6 6";
   let checkIn: string | null = null;
   let checkOut: string | null = null;
   let offset = 0; // mesi rispetto al mese corrente
-
-  if (new URLSearchParams(location.search).has("cancelled")) {
-    const n = $("[data-notice]"); n.textContent = s.cancelledMsg; n.hidden = false;
-  }
 
   function errMsg(code: string, detail?: { minNights?: number; maxGuests?: number }) {
     const m: string = s.errors[code] ?? s.errors.GENERIC;
@@ -289,7 +284,8 @@ const chevron = "M9 6l6 6-6 6";
     const btn = form.querySelector<HTMLButtonElement>(".pay[type=submit]")!;
     btn.disabled = true;
     try {
-      const res = await fetch("/api/checkout", {
+      // Richiesta senza addebito: la risposta porta alla pagina di stato della richiesta.
+      const res = await fetch("/api/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

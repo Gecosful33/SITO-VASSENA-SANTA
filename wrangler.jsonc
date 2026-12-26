@@ -33,5 +33,6 @@
     "ACCESS_TEAM_DOMAIN": "nameless-base-9b92.cloudflareaccess.com",
     "ACCESS_AUD": "0bdd36126fa87f9472a26860decd3b6a551c8048cdc1a7fa2b2a39e19959eb5e"
   }
-  // Secrets (wrangler secret put …): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY, ICAL_EXPORT_TOKEN
+  // Secrets (wrangler secret put …): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY, ICAL_EXPORT_TOKEN,
+  // CASECAL_SYNC_TOKEN (lo stesso valore del secret BOOKING_SITE_TOKEN dell'app «Calendario case»: vedi README)
 }

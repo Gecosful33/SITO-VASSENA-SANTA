@@ -27,7 +27,13 @@
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-top:10px; }
   .row label { display:grid; gap:3px; font-size:12px; color:var(--mut); }
   .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eee; }
-  .paid { background:#d8efe2; } .hold { background:#fff1cc; } .cancelled { background:#f6d5cf; }
+  .paid { background:#d8efe2; } .hold, .request, .approved { background:#fff1cc; } .cancelled, .declined { background:#f6d5cf; }
+  .req { border:1px solid var(--line); border-left:4px solid #c98a12; border-radius:6px; padding:12px 14px; margin:0 0 12px; display:grid; gap:4px; }
+  .req.old { border-left-color:var(--mut); }
+  .req .row { margin-top:6px; }
+  .ok { color:var(--acc); } .warn { color:#a3361b; font-weight:600; }
+  .warnbox { background:#fbe6e1; border:1px solid #e3b1a6; border-radius:6px; padding:8px 12px; color:#7a2613; }
+  .count { background:#c98a12; color:#fff; }
   code { font-size:12px; word-break:break-all; background:#f3f0ea; padding:2px 4px; border-radius:3px; }
   #toast { position:fixed; bottom:20px; right:20px; background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; display:none; }
   .mut { color:var(--mut); font-size:13px; }
@@ -37,13 +43,22 @@
 <header><h1>Pannello prenotazioni</h1><span id="who" class="mut" style="color:#bbb"></span></header>
 <main>
   <section>
+    <h2>Richieste in attesa <span id="reqcount" class="pill"></span></h2>
+    <p class="mut">L’ospite non ha ancora pagato nulla e le date restano occupate sul sito per 48 ore. <strong>Prima di approvare</strong> verifica su Krossbooking che le date siano libere <strong>e bloccale lì</strong>: il sito legge il gestionale ma non può scriverci. Dopo l’approvazione l’ospite riceve il link e ha 24 ore per pagare; senza risposta la richiesta scade e l’ospite viene avvisato.</p>
+    <div id="requests"></div>
+    <h3>Approvate, in attesa di pagamento</h3>
+    <table id="approved"><thead><tr><th>Casa</th><th>Date</th><th>Ospite</th><th>Totale</th><th>Da pagare entro</th><th>Stato delle date</th><th></th></tr></thead><tbody></tbody></table>
+    <div id="expiredreq"></div>
+  </section>
+  <section>
     <h2>Prenotazioni dirette</h2>
     <table id="bookings"><thead><tr><th>Casa</th><th>Date</th><th>Ospite</th><th>Ospiti</th><th>Totale</th><th>Stato</th><th></th></tr></thead><tbody></tbody></table>
   </section>
   <div id="props"></div>
   <section>
     <h2>Sincronizzazione calendari</h2>
-    <p class="mut">Import automatico dei feed iCal ogni 15 minuti. Incolla questi URL di export nelle impostazioni calendario di Airbnb (“Importa calendario”) e Booking.com Extranet (“Sincronizza calendari”).</p>
+    <p class="mut">Le notti occupate su Krossbooking e quelle segnate dalla famiglia (“Chi usa la casa”) arrivano dall’app «Calendario case» circa ogni 3 ore: lo stato è indicato in ogni casa qui sopra. Per Krossbooking le date soltanto chiuse sono distinte dalle prenotazioni di ospiti. Queste notti non vengono mai riesportate.</p>
+    <p class="mut">Import automatico dei feed iCal di Airbnb e Booking ogni 15 minuti. Incolla gli URL di export qui sotto nelle impostazioni calendario di Airbnb (“Importa calendario”) e Booking.com Extranet (“Sincronizza calendari”); quello per Krossbooking va dato al gestore.</p>
     <div id="links"></div>
     <div class="row"><button id="sync">Sincronizza ora</button><span id="syncres" class="mut"></span></div>
   </section>
@@ -61,6 +76,78 @@ async function api(path, opts = {}) {
   return d;
 }
 
+// Su Krossbooking il portale distingue le date soltanto chiuse dalla prenotazione di un ospite: sono due fonti diverse.
+const KROSS_GUEST = "krossbooking-ospite";
+const SOURCES = { manual: "Blocco manuale", airbnb: "Airbnb", booking: "Booking.com", krossbooking: "Krossbooking: date chiuse", [KROSS_GUEST]: "Krossbooking: PRENOTAZIONE di un ospite", famiglia: "Famiglia (Chi usa la casa)", diretta: "Altra prenotazione diretta" };
+const APPROVE_ERRORS = { past: "Non si può approvare: il check-in è già passato.", too_old: "Non si può più approvare: la richiesta è scaduta da oltre 14 giorni.", wrong_status: "Questa richiesta non è più in attesa (già decisa, pagata o scaduta)." };
+const hasGuestBooking = (conflicts) => conflicts.some((c) => c.source === KROSS_GUEST);
+const STATI = { request: "Richiesta", approved: "Approvata, da pagare", paid: "Pagata", declined: "Rifiutata", cancelled: "Annullata", expired: "Scaduta", hold: "Hold (vecchio flusso)" };
+const srcLabel = (s) => SOURCES[s] || s;
+const nightsCount = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const fmtTs = (ms) => new Date(ms).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** "3 h 20 min" a partire da una durata in millisecondi. */
+function span(ms) {
+  const min = Math.max(0, Math.round(ms / 60000));
+  if (min < 60) return `${min} min`;
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h ${min % 60} min`;
+  return `${Math.round(min / 1440)} giorni`;
+}
+/** Notti consecutive accorpate: "2027-03-01 → 2027-03-04 (4 notti)". */
+function nightRanges(nights) {
+  const out = [];
+  for (const n of nights) {
+    const last = out[out.length - 1];
+    const next = last && new Date(Date.parse(last.to + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+    if (last && next === n) { last.to = n; last.n++; } else out.push({ from: n, to: n, n: 1 });
+  }
+  return out.map((r) => r.n === 1 ? r.from : `${r.from} → ${r.to} (${r.n} notti)`).join(", ");
+}
+const conflictText = (conflicts) => conflicts.map((c) => `${srcLabel(c.source)}: ${nightRanges(c.nights)}`).join("\n");
+
+/** Riga sullo stato delle date di una richiesta: libere, oppure bloccate e da chi. */
+function conflictLine(b) {
+  if (!b.conflicts.length) return `<div class="ok">Date libere: nessun blocco su queste notti.</div>`;
+  const guest = hasGuestBooking(b.conflicts)
+    ? `<div class="warnbox"><strong>Attenzione:</strong> su Krossbooking queste notti risultano <strong>prenotate da un ospite</strong>, non soltanto chiuse. Se non è questo stesso ospite (registrato dal gestore), approvare crea un doppione.</div>`
+    : "";
+  return `<div class="warn">Date bloccate da: ${b.conflicts.map((c) => `${esc(srcLabel(c.source))} (${esc(nightRanges(c.nights))})`).join("; ")}</div>${guest}`;
+}
+
+/** Scheda di una richiesta (in attesa, oppure scaduta senza risposta e riapribile). */
+function reqCard(b, d, props) {
+  const p = props[b.property_id];
+  const k = p.sync.krossbooking;
+  const n = nightsCount(b.check_in, b.check_out);
+  const left = b.hold_expires_at - d.now;
+  const time = b.expired_request
+    ? `Scaduta senza risposta il ${fmtTs(b.hold_expires_at)}`
+    : left > 0 ? `Ricevuta il ${fmtTs(b.created_at)} · da decidere entro ${span(left)} (${fmtTs(b.hold_expires_at)})` : `Ricevuta il ${fmtTs(b.created_at)} · tempo scaduto`;
+  return `<article class="req${b.expired_request ? " old" : ""}">
+    <div><strong>${esc(p.name)}</strong> · ${b.check_in} → ${b.check_out} · ${n} ${n === 1 ? "notte" : "notti"} · ${b.adults} adulti${b.children ? `, ${b.children} bambini` : ""} · <strong>${eur(b.total)}</strong></div>
+    <div>${esc(b.guest_name)} · <a href="mailto:${esc(b.guest_email)}">${esc(b.guest_email)}</a>${b.guest_phone ? ` · <a href="tel:${esc(b.guest_phone)}">${esc(b.guest_phone)}</a>` : ""}</div>
+    ${b.notes ? `<div class="mut">“${esc(b.notes)}”</div>` : ""}
+    <div class="mut">${time}</div>
+    ${conflictLine(b)}
+    <div class="${p.sync.stale ? "warn" : "mut"}">Krossbooking: ${k ? `ultimo dato ricevuto ${span(d.now - k.synced_at)} fa` : "nessun dato ricevuto finora"}${p.sync.stale ? " – il calendario del sito può essere indietro" : ""}</div>
+    <div class="row">
+      <button data-approve="${b.id}">${b.expired_request ? "Riapri e approva" : "Approva"}</button>
+      ${b.expired_request ? "" : `<button class="danger" data-decline="${b.id}">Rifiuta</button>`}
+    </div>
+  </article>`;
+}
+
+/** Stato delle sincronizzazioni dall'app «Calendario case» per una casa, con avviso se il gestionale tace da 8 ore. */
+function syncBox(p, now) {
+  const line = (label, r) => `<li>${label}: ${r
+    ? `ricevuto il ${fmtTs(r.synced_at)} (${span(now - r.synced_at)} fa) · ${r.nights} notti occupate${r.fetched_at ? ` · portale letto il ${fmtTs(Date.parse(r.fetched_at))}` : ""}${r.covered_to ? ` · letto fino al ${r.covered_to} (oltre, il sito non accetta richieste)` : ""}`
+    : "mai ricevuto"}</li>`;
+  const k = p.sync.krossbooking;
+  const warn = p.sync.stale
+    ? `<p class="warnbox"><strong>Attenzione:</strong> ${k ? `da Krossbooking non arrivano dati da ${span(now - k.synced_at)}` : "da Krossbooking non è mai arrivato alcun dato"}. Il calendario del sito può mostrare libere date già occupate: controlla il gestionale prima di approvare una richiesta e verifica che l’app «Calendario case» stia girando.</p>`
+    : "";
+  return `${warn}<ul class="mut">${line("Krossbooking (gestore)", k)}${line("Famiglia (Chi usa la casa)", p.sync.famiglia)}</ul>`;
+}
+
 function blockRanges(blocks, pid) {
   const out = [];
   for (const b of blocks.filter((x) => x.property_id === pid)) {
@@ -75,11 +162,29 @@ function blockRanges(blocks, pid) {
 async function load() {
   const d = await api("/api/admin/overview");
   document.getElementById("who").textContent = d.admin;
+  const props = Object.fromEntries(d.properties.map((p) => [p.id, p]));
   const names = Object.fromEntries(d.properties.map((p) => [p.id, p.name]));
-  document.querySelector("#bookings tbody").innerHTML = d.bookings.map((b) => `
+  const requests = d.bookings.filter((b) => b.status === "request");
+  const approved = d.bookings.filter((b) => b.status === "approved");
+  const lapsed = d.bookings.filter((b) => b.expired_request);
+  const count = document.getElementById("reqcount");
+  count.textContent = requests.length; count.className = "pill" + (requests.length ? " count" : "");
+  document.getElementById("requests").innerHTML = requests.map((b) => reqCard(b, d, props)).join("") || `<p class="mut">Nessuna richiesta in attesa.</p>`;
+  document.querySelector("#approved tbody").innerHTML = approved.map((b) => `
+    <tr><td>${esc(names[b.property_id])}</td><td>${b.check_in} → ${b.check_out}</td>
+    <td>${esc(b.guest_name)}<br><span class="mut">${esc(b.guest_email)} ${esc(b.guest_phone)}</span></td>
+    <td>${eur(b.total)}</td>
+    <td>${b.pay_by ? `${fmtTs(b.pay_by)}<br><span class="mut">${b.pay_by > d.now ? "tra " + span(b.pay_by - d.now) : "termine passato"}</span>` : ""}</td>
+    <td>${conflictLine(b)}</td>
+    <td><button class="danger" data-decline="${b.id}">Rifiuta</button></td></tr>`).join("") || `<tr><td colspan="7" class="mut">Nessuna</td></tr>`;
+  document.getElementById("expiredreq").innerHTML = lapsed.length
+    ? `<h3>Scadute senza risposta (ultimi 14 giorni)</h3><p class="mut">L’ospite è già stato avvisato della scadenza. Si possono ancora approvare se le date sono rimaste libere.</p>${lapsed.map((b) => reqCard(b, d, props)).join("")}`
+    : "";
+  const done = d.bookings.filter((b) => ["paid", "hold", "cancelled", "declined"].includes(b.status));
+  document.querySelector("#bookings tbody").innerHTML = done.map((b) => `
     <tr><td>${esc(names[b.property_id])}</td><td>${b.check_in} → ${b.check_out}</td>
     <td>${esc(b.guest_name)}<br><span class="mut">${esc(b.guest_email)} ${esc(b.guest_phone)}</span>${b.notes ? `<br><span class="mut">“${esc(b.notes)}”</span>` : ""}</td>
-    <td>${b.adults}+${b.children}</td><td>${eur(b.total)}</td><td><span class="pill ${b.status}">${b.status}</span></td>
+    <td>${b.adults}+${b.children}</td><td>${eur(b.total)}</td><td><span class="pill ${b.status}">${STATI[b.status] || b.status}</span></td>
     <td>${b.status === "paid" ? `<button class="sec" data-cancel="${b.id}">Annulla</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="mut">Nessuna prenotazione</td></tr>`;
 
   document.getElementById("props").innerHTML = d.properties.map((p) => `
@@ -114,8 +219,11 @@ async function load() {
       </form>
       <p class="mut">In caso di periodi sovrapposti vale quello che inizia più tardi (utile per eventi/festività).</p>
 
+      <h3>Calendari dall’app «Calendario case»</h3>
+      ${syncBox(p, d.now)}
+
       <h3>Date bloccate</h3>
-      <p class="mut">${blockRanges(d.blocks, p.id).map((r) => `<span class="pill">${r.source}: ${r.from}${r.to !== r.from ? " → " + r.to : ""}</span>`).join(" ") || "Nessuna"}</p>
+      <p class="mut">${blockRanges(d.blocks, p.id).map((r) => `<span class="pill">${esc(srcLabel(r.source))}: ${r.from}${r.to !== r.from ? " → " + r.to : ""}</span>`).join(" ") || "Nessuna"}</p>
       <form class="row" data-blockform>
         <label>Dal<input name="from" type="date" required></label>
         <label>Al (check-out, escluso)<input name="to" type="date" required></label>
@@ -128,7 +236,8 @@ async function load() {
   document.getElementById("links").innerHTML = links.map((l) => `
     <h3>${esc(l.slug)}</h3>
     <p class="mut">Da incollare su Airbnb:<br><code>${esc(l.forAirbnb)}</code></p>
-    <p class="mut">Da incollare su Booking.com:<br><code>${esc(l.forBooking)}</code></p>`).join("");
+    <p class="mut">Da incollare su Booking.com:<br><code>${esc(l.forBooking)}</code></p>
+    <p class="mut">Per il gestore, da importare su Krossbooking (solo prenotazioni dirette e blocchi manuali):<br><code>${esc(l.forKrossbooking)}</code></p>`).join("");
 }
 
 document.addEventListener("submit", async (e) => {
@@ -148,7 +257,33 @@ document.addEventListener("submit", async (e) => {
   }
   toast("Salvato"); load();
 });
+/** Approva una richiesta; se le date risultano bloccate mostra da chi e, dove ha senso, propone di forzare. */
+async function approve(id, force) {
+  const r = await fetch(`/api/admin/bookings/${id}/approve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ force }) });
+  const d = await r.json().catch(() => ({}));
+  if (r.ok) { toast("Approvata: l’ospite riceve il link per pagare"); return load(); }
+  if (r.status === 409 && d.error === "conflict") {
+    const why = conflictText(d.conflicts || []);
+    if (!d.forceable) {
+      alert(`Non si può approvare: le date sono occupate da un’altra prenotazione diretta attiva.\n\n${why}`);
+      return load();
+    }
+    // Due casi diversi: date soltanto chiuse (può essere il blocco fatto per questo ospite) oppure
+    // prenotazione di un ospite sul portale (di norma è qualcun altro: forzare crea un doppione).
+    const ok = hasGuestBooking(d.conflicts || [])
+      ? confirm(`ATTENZIONE: su Krossbooking queste notti risultano PRENOTATE DA UN OSPITE, non soltanto chiuse.\n\n${why}\n\nQuasi sempre è la prenotazione di qualcun altro, arrivata da un altro canale: in quel caso annulla e rifiuta la richiesta.\nApprova soltanto se hai verificato su Krossbooking che quella prenotazione è proprio di questo ospite (per esempio registrata dal gestore). Al pagamento riceverai comunque un avviso di possibile overbooking.\n\nApprovare comunque?`)
+      : confirm(`Le date risultano bloccate da:\n\n${why}\n\nSe hai appena chiuso tu queste date su Krossbooking per questo ospite è normale: l’app le ha riportate qui come date chiuse sul gestionale, e puoi approvare lo stesso.\nSe invece il blocco è di qualcun altro (la famiglia, Airbnb, Booking o una chiusura che non hai fatto tu), annulla e rifiuta la richiesta.\n\nApprovare comunque?`);
+    return ok ? approve(id, true) : load();
+  }
+  if (r.status === 409 && APPROVE_ERRORS[d.error]) { alert(APPROVE_ERRORS[d.error]); return load(); }
+  toast("Errore: " + (d.error || r.status)); load();
+}
+
 document.addEventListener("click", async (e) => {
+  const ap = e.target.closest("[data-approve]");
+  if (ap && confirm("Approvare la richiesta?\n\nHai verificato su Krossbooking che le date siano libere e le hai bloccate lì?\nL’ospite riceverà il link di pagamento e avrà 24 ore per pagare.")) await approve(ap.dataset.approve, false);
+  const dc = e.target.closest("[data-decline]");
+  if (dc && confirm("Rifiutare la richiesta?\n\nL’ospite viene avvisato per email e le date tornano libere sul sito. Se le avevi bloccate su Krossbooking per questo ospite, ricordati di riaprirle lì.")) { await api(`/api/admin/bookings/${dc.dataset.decline}/decline`, { method: "POST" }); toast("Richiesta rifiutata"); load(); }
   const del = e.target.closest("[data-delrate]");
   if (del && confirm("Eliminare il periodo?")) { await api(`/api/admin/rates/${del.dataset.delrate}`, { method: "DELETE" }); load(); }
   const c = e.target.closest("[data-cancel]");
