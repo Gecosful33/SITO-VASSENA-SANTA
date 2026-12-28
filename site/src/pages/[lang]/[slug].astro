@@ -1,4 +1,5 @@
 ---
+import { img } from "../../lib/img";
 import Base from "../../layouts/Base.astro";
 import Photo from "../../components/Photo.astro";
 import Gallery from "../../components/Gallery.astro";
@@ -44,8 +45,8 @@ const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p
       <div class="side">
       {p.logo && (
         <picture>
-          <source srcset={`${p.logo.src}.webp`} type="image/webp" />
-          <img class="logo" src={`${p.logo.src}.png`} width={p.logo.width} height={p.logo.height} alt={`Logo ${p.name}, ${p.short[lang]}`} loading="lazy" decoding="async" />
+          <source srcset={img(`${p.logo.src}.webp`)} type="image/webp" />
+          <img class="logo" src={img(`${p.logo.src}.png`)} width={p.logo.width} height={p.logo.height} alt={`Logo ${p.name}, ${p.short[lang]}`} loading="lazy" decoding="async" />
         </picture>
       )}
       <dl class="spec ruled">

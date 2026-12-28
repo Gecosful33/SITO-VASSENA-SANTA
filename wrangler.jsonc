@@ -27,9 +27,9 @@
   "observability": { "enabled": true },
   "vars": {
     "SITE_URL": "https://comoriviera.com",
-    "BRAND_NAME": "Lario & Tigullio Homes",
+    "BRAND_NAME": "Como & Riviera Homes",
     "HOST_NOTIFY_EMAIL": "prenotazioni@comoriviera.com",
-    "EMAIL_FROM": "Lario & Tigullio Homes <prenotazioni@comoriviera.com>",
+    "EMAIL_FROM": "Como & Riviera Homes <prenotazioni@comoriviera.com>",
     "ACCESS_TEAM_DOMAIN": "nameless-base-9b92.cloudflareaccess.com",
     "ACCESS_AUD": "0bdd36126fa87f9472a26860decd3b6a551c8048cdc1a7fa2b2a39e19959eb5e"
   }
