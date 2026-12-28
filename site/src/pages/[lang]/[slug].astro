@@ -41,6 +41,13 @@ const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p
       <div class="prose">
         {p.body[lang].map((para, i) => <p class={i === 0 ? "dropcap first" : undefined}>{para}</p>)}
       </div>
+      <div class="side">
+      {p.logo && (
+        <picture>
+          <source srcset={`${p.logo.src}.webp`} type="image/webp" />
+          <img class="logo" src={`${p.logo.src}.png`} width={p.logo.width} height={p.logo.height} alt={`Logo ${p.name}, ${p.short[lang]}`} loading="lazy" decoding="async" />
+        </picture>
+      )}
       <dl class="spec ruled">
         <div><dt>{p.short[lang]}</dt><dd>{p.place[lang]}</dd></div>
         <div><dt>{t.guests}</dt><dd class="num">{p.guests}</dd></div>
@@ -52,6 +59,7 @@ const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p
         <div><dt>{t.checkout}</dt><dd class="num">{lang === "it" ? "entro le" : "by"} {p.checkout}</dd></div>
         {p.cin && <div><dt>{t.cin}</dt><dd>{p.cin}</dd></div>}
       </dl>
+      </div>
     </div>
   </section>
 
@@ -112,6 +120,8 @@ const bbox = `${p.map.lng - d * 1.6},${p.map.lat - d},${p.map.lng + d * 1.6},${p
 
   .about-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-3xl); align-items: start; }
   .prose { display: grid; gap: var(--space-md); }
+  .side { display: grid; gap: var(--space-xl); }
+  .logo { display: block; width: 100%; max-width: 22rem; height: auto; }
   .prose .first { font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink); }
   .spec { margin: 0; }
   .spec div { display: grid; grid-template-columns: 9rem 1fr; gap: var(--space-md); padding-block: var(--space-sm); }
