@@ -1,6 +1,7 @@
 ---
 import Legal from "../../components/Legal.astro";
 import { BRAND } from "../../config/brand";
+import { properties } from "../../data/properties";
 ---
 <Legal lang="en" title="Terms & cancellation policy" altHref="/it/termini/">
   <h2>1. Request, confirmation and payment</h2>
@@ -19,5 +20,5 @@ import { BRAND } from "../../config/brand";
   <h2>4. House rules</h2>
   <p>The number of guests may not exceed the number booked. No smoking indoors. Any damage will be charged.</p>
   <h2>5. Operator</h2>
-  <p>{BRAND.name}, <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></p>
+  <p>{BRAND.operator}, operator of {properties.map((p) => p.name).join(" and ")} under the name {BRAND.name}. Contact: <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></p>
 </Legal>

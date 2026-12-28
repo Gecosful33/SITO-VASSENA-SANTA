@@ -1,6 +1,7 @@
 ---
 import Legal from "../../components/Legal.astro";
 import { BRAND } from "../../config/brand";
+import { properties } from "../../data/properties";
 ---
 <Legal lang="it" title="Termini e politica di cancellazione" altHref="/en/terms/">
   <h2>1. Richiesta, conferma e pagamento</h2>
@@ -19,5 +20,5 @@ import { BRAND } from "../../config/brand";
   <h2>4. Regole della casa</h2>
   <p>Il numero di ospiti non può superare quello indicato in prenotazione. È vietato fumare all’interno. Eventuali danni saranno addebitati.</p>
   <h2>5. Gestore</h2>
-  <p>{BRAND.name}, <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></p>
+  <p>{BRAND.operator}, gestore di {properties.map((p) => p.name).join(" e ")} con il nome {BRAND.name}. Contatti: <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a></p>
 </Legal>
