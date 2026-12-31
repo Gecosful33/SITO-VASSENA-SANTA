@@ -1,6 +1,6 @@
 # Sito prenotazioni dirette – Villa Franca (Lago di Como) & Fiori del Tigullio (Santa Margherita Ligure)
 
-Un solo **Cloudflare Worker** (Hono) che serve il sito statico Astro (IT/EN) e le API di prezzo, disponibilità e richiesta di prenotazione.
+Un solo **Cloudflare Worker** (Hono) che serve il sito statico Astro (IT/EN) e le API di prezzo, disponibilità e prenotazione.
 
 | Componente | Tecnologia |
 |---|---|
@@ -8,8 +8,8 @@ Un solo **Cloudflare Worker** (Hono) che serve il sito statico Astro (IT/EN) e l
 | API | Hono su Workers, `src/worker/` |
 | Database | D1 (`migrations/`) |
 | Disponibilità | Calendari di Krossbooking e della famiglia spinti dall'app «Calendario case» (ogni 3 ore) + import iCal Airbnb/Booking via Cron ogni 15 min + export iCal |
-| Prenotazione | Su richiesta: i proprietari approvano o rifiutano dall'admin, poi l'ospite paga |
-| Pagamenti | Stripe Checkout (solo dopo l'approvazione) + webhook firmato |
+| Prenotazione | Immediata: l'ospite paga subito e la prenotazione è confermata |
+| Pagamenti | Stripe Checkout (carta, Apple Pay, Google Pay) + webhook firmato |
 | Email | Resend |
 | Admin | `/admin/` protetto da Cloudflare Access (JWT verificato anche nel Worker) |
 
@@ -20,7 +20,7 @@ npm install
 cp .dev.vars.example .dev.vars
 npm run db:migrate:local
 npm run dev          # build Astro + wrangler dev su http://localhost:8787
-npm test             # Vitest: pricing, iCal, firma Stripe, sync dall'app, flusso della richiesta
+npm test             # Vitest: pricing, iCal, Stripe, sync dall'app, prenotazione con pagamento su D1 locale
 ```
 
 `DEV_ADMIN_BYPASS=1` in `.dev.vars` apre `/admin/` in locale senza Access. **Non impostarlo mai in produzione.**
@@ -71,19 +71,20 @@ Le chiamate admin che modificano dati (approvare, rifiutare, listino, blocchi…
 - Pianta 3D di Fiori del Tigullio: appartamento, terrazzo e poggiolo in `site/src/scripts/tigullio3d.ts` (quote lette dalla planimetria catastale 1:100, arredi dalle foto); palazzo, edifici vicini e collina di Nozarego in `site/src/scripts/tigullio3d-site.ts` (indicativi). Stessa sezione `FloorPlan3D.astro`, che sceglie il modello dallo `slug`.
 - Pagine legali: `site/src/pages/it/termini.astro`, `site/src/pages/[lang]/privacy.astro` (bozze da validare)
 
-## Prenotazione su richiesta
+## Prenotazione con pagamento immediato
 
-Il sito non addebita nulla al momento della richiesta. Regole e scadenze stanno in `src/worker/flow.ts`.
+L'ospite sceglie le date, compila il modulo e paga subito; nessuno deve approvare. Regole e scadenze stanno in `src/worker/flow.ts`.
 
-1. **Richiesta** – l'ospite sceglie le date e invia il modulo (`POST /api/requests`). La riga nasce in stato `request` con un `INSERT … WHERE NOT EXISTS` atomico (niente doppie richieste concorrenti sulle stesse notti) e occupa le date per **48 ore**. L'ospite riceve la ricevuta ("nessun addebito, risposta entro 48 ore"); i proprietari ricevono l'avviso con dati dell'ospite, totale ed età dell'ultimo dato arrivato da Krossbooking. Tetti alle richieste in attesa di risposta, applicati dentro lo stesso inserimento atomico: 3 per indirizzo email (su tutte le case) e 20 per casa (un argine largo, non un limite alla domanda vera); oltre, il modulo risponde `429`.
-2. **Verifica** – i proprietari controllano su Krossbooking che le date siano libere **e le bloccano lì**: il sito legge il gestionale ma non può scriverci.
-3. **Approva / Rifiuta** – da `/admin/`, sezione "Richieste in attesa". Approvando (`POST /api/admin/bookings/:id/approve`) lo stato diventa `approved` e l'ospite riceve il link di pagamento, valido **24 ore**. Se le notti risultano bloccate l'admin mostra da quale fonte e chiede conferma (`{"force": true}`): è normale quando le date sono state appena **chiuse** su Krossbooking proprio per questo ospite. Se invece il portale dà quelle notti come **prenotazione di un ospite** (codice `b`), l'admin lo mostra come fonte a parte, con un avviso più forte: di norma è qualcun altro, e forzare crea un doppione. Un'altra prenotazione diretta attiva sulle stesse notti blocca sempre l'approvazione. Non si approva (`409`) una richiesta con check-in già passato (`past`) né una scaduta da più di 14 giorni (`too_old`). Rifiutando (`…/decline`, anche dopo l'approvazione se non è ancora stata pagata) l'ospite viene avvisato e le date tornano libere.
-4. **Pagamento** – "Paga ora" (`GET /api/bookings/:id/pay`) crea al momento una sessione Stripe Checkout, **solo con carta** (esito immediato: un metodo a incasso differito lascerebbe scadere la prenotazione prima dell'incasso); il webhook firmato porta la prenotazione a `paid` e partono le email di conferma (quella ai proprietari ricorda di bloccare le date su Krossbooking, se non è già stato fatto).
-5. **Scadenze** – il cron (ogni 15 minuti) porta a `expired` le richieste senza risposta dopo 48 ore e le approvazioni non pagate (scadenza + 35 minuti di margine per una sessione Stripe in corso), avvisando l'ospite una sola volta. Una richiesta scaduta senza risposta resta 14 giorni in admin e si può ancora approvare se le date sono rimaste libere.
+1. **Checkout** – `POST /api/checkout` ricalcola prezzo e disponibilità, inserisce la prenotazione in stato `hold` con un `INSERT … WHERE NOT EXISTS` atomico (due ospiti non possono pagare insieme per le stesse notti), crea la sessione Stripe e restituisce l'indirizzo della pagina di pagamento. Le date restano occupate per **35 minuti**, la sessione ne dura 31. Se Stripe non risponde le date tornano subito libere e l'ospite vede l'errore.
+2. **Metodi** – la sessione accetta solo il tipo `card`, che comprende **Apple Pay** e **Google Pay**: sulla pagina ospitata da Stripe compaiono da soli sui dispositivi compatibili, senza registrare il dominio. Sono esclusi i metodi a incasso differito (es. addebito SEPA), che arriverebbero a date ormai riaperte. La versione dell'API Stripe è fissata in `src/worker/stripe.ts`.
+3. **Conferma** – il webhook firmato porta la prenotazione a `paid` e partono le email a ospite e proprietari. **Quella ai proprietari chiede di bloccare subito le date su Krossbooking**: il sito legge il gestionale ma non può scriverci.
+4. **Pagamento non completato** – se l'ospite abbandona, alla scadenza della sessione la prenotazione passa a `expired` e le date tornano libere.
 
-Occupano il calendario (definizione unica: `activeBookingSql` in `src/worker/db.ts`) le prenotazioni `paid` e quelle `request`, `approved` o `hold` non ancora scadute. `hold` è lo stato del vecchio flusso a pagamento immediato: non se ne creano più.
+Occupano il calendario (definizione unica: `activeBookingSql` in `src/worker/db.ts`) le prenotazioni `paid` e quelle `hold`, `request` o `approved` non ancora scadute.
 
-Avvisi automatici ai proprietari: pagamento su date nel frattempo occupate da un'altra prenotazione diretta, da un'altra fonte (famiglia, blocco manuale, Airbnb, Booking) o da una **prenotazione di un ospite** su Krossbooking; non contano le date soltanto **chiuse** sul gestionale, che per una prenotazione approvata sono il blocco fatto per l'ospite stesso. Inoltre: secondo pagamento sulla stessa prenotazione, pagamento arrivato su una prenotazione già rifiutata o annullata (resta com'è, anche se rifiuto e pagamento arrivano nello stesso istante: da rimborsare da Stripe).
+Avvisi automatici ai proprietari: pagamento su date che nel frattempo risultano occupate da un'altra fonte (Krossbooking, famiglia, blocco manuale, Airbnb, Booking) o da un'altra prenotazione diretta; pagamento arrivato dopo la scadenza; secondo pagamento sulla stessa prenotazione; pagamento su una prenotazione già rifiutata o annullata (resta com'è: da rimborsare da Stripe).
+
+**Richieste già ricevute.** Dal 26 dicembre 2026 il sito ha funzionato per qualche giorno su richiesta (48 ore per approvare dall'admin, poi 24 ore per pagare). Non se ne creano più, ma quelle ancora aperte si gestiscono come prima: compaiono in `/admin/`, nella sezione "Richieste in attesa" (visibile solo se ce ne sono), e il link di pagamento già inviato continua a funzionare.
 
 ## Calendari dall'app «Calendario case» (Krossbooking e famiglia)
 
@@ -116,7 +117,7 @@ L'app della famiglia (repository `Vassena---Santa`) legge i portali Krossbooking
 
 **Stato**: l'admin mostra per ogni casa l'ultima sincronizzazione di Krossbooking e della famiglia (tabella `sync_state`), con un avviso se da Krossbooking non arriva nulla da più di 8 ore. Non parte alcuna email: l'avviso è solo in admin.
 
-**Export iCal**: `/ical/<slug>.ics?token=…` continua a esportare solo prenotazioni dirette, blocchi manuali e (secondo `?for=airbnb|booking`) gli eventi dell'altra OTA. Le notti ricevute dall'app non vengono mai riesportate. `?for=krossbooking` è il feed per il gestore, da importare su Krossbooking: solo prenotazioni dirette (anche le richieste in corso) e blocchi manuali. I link pronti sono in admin, sezione "Sincronizzazione calendari".
+**Export iCal**: `/ical/<slug>.ics?token=…` continua a esportare solo prenotazioni dirette, blocchi manuali e (secondo `?for=airbnb|booking`) gli eventi dell'altra OTA. Le notti ricevute dall'app non vengono mai riesportate. `?for=krossbooking` è il feed per il gestore, da importare su Krossbooking: solo prenotazioni dirette (anche quelle in corso di pagamento) e blocchi manuali. I link pronti sono in admin, sezione "Sincronizzazione calendari".
 
 **Migrazioni**: `0004_calendario_case.sql` (colonna `properties.casecal_id`, tabella `sync_state`) e `0005_richieste_prenotazione.sql` (nuovi stati di `bookings`, colonne `decided_at` e `origin`; ricostruisce la tabella conservando le righe, che restano `origin = 'hold'`: solo le righe nate come richiesta, `origin = 'request'`, si possono riaprire dopo la scadenza). Si applicano con `npm run db:migrate:local` / `npm run db:migrate:remote`, **prima** di pubblicare il nuovo Worker.
 
@@ -124,5 +125,5 @@ L'app della famiglia (repository `Vassena---Santa`) legge i portali Krossbooking
 
 - Prezzi in centesimi di euro nel DB. Con periodi sovrapposti vale quello che inizia più tardi.
 - Se un feed iCal non risponde, o l'app non riesce a leggere un portale, i blocchi precedenti restano attivi (fail-safe).
-- Abusi del modulo: una richiesta non costa nulla, occupa le date per 48 ore e fa partire due email. I tetti (3 in attesa per email, 20 per casa) frenano solo gli abusi più semplici: chi cambia indirizzo a ogni invio può ancora occupare date o raggiungere il tetto della casa, finché le richieste finte non vengono rifiutate dall'admin. Il sito non ha captcha né limite per IP: se servisse, aggiungere Cloudflare Turnstile al modulo o una regola di rate limiting (WAF) su `POST /api/requests`.
-- Rischio residuo: i dati di Krossbooking arrivano ogni 3 ore e Airbnb/Booking rileggono i calendari importati ogni 1–3 h. Per questo ogni richiesta passa dall'approvazione dei proprietari, che verificano sul gestionale prima di far pagare.
+- Abusi del modulo: ogni invio occupa le date per 35 minuti anche senza pagare. Il sito non ha captcha né limite per IP: se servisse, aggiungere Cloudflare Turnstile al modulo o una regola di rate limiting (WAF) su `POST /api/checkout`.
+- Rischio di overbooking: i dati di Krossbooking arrivano ogni 3 ore e Airbnb/Booking rileggono i calendari importati ogni 1–3 h. Una notte venduta altrove in quell'intervallo si può ancora prenotare e pagare qui, senza alcun controllo umano prima dell'incasso; in quel caso va rimborsata da Stripe. Se l'admin segnala che da Krossbooking non arrivano dati, bloccare a mano le date già vendute.

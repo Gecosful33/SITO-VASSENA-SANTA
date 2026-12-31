@@ -42,8 +42,10 @@ describe("stripe", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.stripe.com/v1/checkout/sessions");
     const params = new URLSearchParams(String(init.body));
-    expect(params.get("payment_method_types[0]")).toBe("card");
-    expect([...params.keys()].filter((k) => k.startsWith("payment_method_types"))).toEqual(["payment_method_types[0]"]);
+    expect(params.get("allowed_payment_method_types[0]")).toBe("card"); // comprende Apple Pay e Google Pay
+    // Da 2026-09-30.endive "payment_method_types" dà errore 400: non va mai inviato.
+    expect([...params.keys()].filter((k) => k.includes("payment_method_types"))).toEqual(["allowed_payment_method_types[0]"]);
+    expect(new Headers(init.headers).get("Stripe-Version")).toBe("2026-09-30.endive");
     expect(params.get("mode")).toBe("payment");
     expect(params.get("client_reference_id")).toBe("b1");
   });

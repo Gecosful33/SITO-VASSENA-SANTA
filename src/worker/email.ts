@@ -1,7 +1,7 @@
 // Email transazionali via Resend (API HTTP). Se la chiave manca, l'invio è saltato e loggato.
 import type { Env } from "./env";
 import type { BookingRow, PropertyRow } from "./db";
-import { confirmPath, payPath } from "./flow";
+import { payPath } from "./flow";
 
 function eur(cents: number, lang: string) {
   return new Intl.NumberFormat(lang === "en" ? "en-GB" : "it-IT", { style: "currency", currency: "EUR" }).format(
@@ -55,55 +55,6 @@ function stayList(b: BookingRow, p: PropertyRow, totalLabel: string): string {
 
 function greeting(b: BookingRow): string {
   return `<p>${b.lang === "en" ? "Dear" : "Gentile"} ${esc(b.guest_name)},</p>`;
-}
-
-/**
- * Nuova richiesta: all'ospite la ricevuta (nessun addebito, risposta entro 48 ore), ai proprietari
- * l'avviso con tutto ciò che serve per decidere. `syncAge` = età dell'ultima lettura di Krossbooking.
- */
-export async function sendRequestReceived(env: Env, b: BookingRow, p: PropertyRow, syncAge: string) {
-  const en = b.lang === "en";
-  const status = `${env.SITE_URL}${confirmPath(b.lang, b.id)}`;
-  const guestHtml = `
-    ${greeting(b)}
-    <p>${
-      en
-        ? "we have received your booking request. <strong>You have not been charged.</strong>"
-        : "abbiamo ricevuto la tua richiesta di prenotazione. <strong>Non ti è stato addebitato nulla.</strong>"
-    }</p>
-    ${stayList(b, p, en ? "Total" : "Totale")}
-    <p>${
-      en
-        ? "We are checking availability and will reply within 48 hours. Payment takes place only after our confirmation, through the link we will send you."
-        : "Verifichiamo la disponibilità e ti rispondiamo entro 48 ore. Il pagamento avviene solo dopo la nostra conferma, con il link che ti invieremo."
-    }</p>
-    <p>${en ? "Status of your request" : "Stato della richiesta"}: <a href="${status}">${status}</a></p>
-    <p>${esc(env.BRAND_NAME)}</p>`;
-  const hostHtml = `
-    <p>Nuova richiesta di prenotazione per <strong>${esc(p.name)}</strong>. L'ospite non ha ancora pagato nulla.</p>
-    <ul>
-      <li>${b.check_in} → ${b.check_out}</li>
-      <li>Adulti ${b.adults}, bambini ${b.children}</li>
-      <li>Totale ${eur(b.total, "it")}</li>
-      <li>${esc(b.guest_name)} – ${esc(b.guest_email)} – ${esc(b.guest_phone ?? "")}</li>
-      <li>Note: ${esc(b.notes ?? "")}</li>
-    </ul>
-    <p>Ultima lettura di Krossbooking arrivata al sito per questa casa: <strong>${esc(syncAge)}</strong>.</p>
-    <p><strong>Prima di approvare:</strong> verifica su Krossbooking che le date siano libere <strong>e bloccale lì</strong>.
-    Il sito legge il gestionale ma non può scriverci: senza quel blocco le date restano vendibili sugli altri canali.</p>
-    <p>Approva o rifiuta entro 48 ore: <a href="${env.SITE_URL}/admin/">${env.SITE_URL}/admin/</a><br>
-    Fino ad allora le date restano occupate sul sito; senza risposta la richiesta scade e l'ospite viene avvisato.</p>`;
-  await Promise.all([
-    send(
-      env,
-      b.guest_email,
-      en
-        ? `Request received – ${p.name}, ${b.check_in} → ${b.check_out}`
-        : `Richiesta ricevuta – ${p.name}, ${b.check_in} → ${b.check_out}`,
-      guestHtml,
-    ),
-    send(env, env.HOST_NOTIFY_EMAIL, `Nuova richiesta di prenotazione – ${p.name} ${b.check_in}→${b.check_out}`, hostHtml),
-  ]);
 }
 
 /** Richiesta approvata: link di pagamento e scadenza. */
@@ -178,8 +129,8 @@ export async function sendRequestExpired(env: Env, b: BookingRow, p: PropertyRow
     <p>${why}</p>
     <p>${
       en
-        ? `If you are still interested, send a new request on <a href="${env.SITE_URL}/en/">${env.SITE_URL}</a> or reply to this email.`
-        : `Se sei ancora interessato, invia una nuova richiesta su <a href="${env.SITE_URL}/it/">${env.SITE_URL}</a> oppure rispondi a questa email.`
+        ? `If you are still interested, book again on <a href="${env.SITE_URL}/en/">${env.SITE_URL}</a> or reply to this email.`
+        : `Se sei ancora interessato, prenota di nuovo su <a href="${env.SITE_URL}/it/">${env.SITE_URL}</a> oppure rispondi a questa email.`
     }</p>
     <p>${esc(env.BRAND_NAME)}</p>`;
   await send(
@@ -226,7 +177,7 @@ export async function sendBookingConfirmed(env: Env, b: BookingRow, p: PropertyR
       <li>Totale ${eur(b.total, "it")}</li>
       <li>Note: ${esc(b.notes ?? "")}</li>
     </ul>
-    <p><strong>Ricorda:</strong> se non l'hai già fatto, blocca queste date su Krossbooking. Il sito non può scrivere
+    <p><strong>Blocca subito queste date su Krossbooking</strong>, se non l'hai già fatto. Il sito non può scrivere
     sul gestionale: senza quel blocco le date restano vendibili sugli altri canali.</p>
     <p>L'export iCal del sito è già aggiornato; Airbnb/Booking lo rileggeranno al prossimo sync.</p>`;
   await Promise.all([

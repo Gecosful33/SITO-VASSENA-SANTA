@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activeBookingSql, BLOCK_SOURCE_SQL, type BookingRow, type Conflict, expiredRequestSql } from "../src/worker/db";
 import {
-  ageText,
   approveBlock,
   canApprove,
   canDecline,
@@ -13,17 +12,13 @@ import {
   isExpiredRequest,
   isSyncStale,
   KROSS_GUEST,
-  MAX_PENDING_PER_EMAIL,
-  MAX_PENDING_PER_HOUSE,
   overbookingSources,
   PAY_GRACE_MS,
   PAY_MS,
   payBy,
   paymentConfirms,
   payPath,
-  pendingLimit,
   REOPEN_MS,
-  REQUEST_MS,
   SESSION_SEC,
   sourceLabel,
   splitConflicts,
@@ -33,12 +28,14 @@ import {
 const NOW = Date.UTC(2026, 11, 26, 10, 0, 0);
 const H = 3600_000;
 const MIN = 60_000;
+/** Le richieste (flusso dismesso) occupavano le date per 48 ore. */
+const REQUEST_MS = 48 * H;
 
 const DAY = 24 * H;
 const TODAY = "2026-12-26";
 
 type Flow = Pick<BookingRow, "status" | "hold_expires_at" | "decided_at" | "stripe_session_id" | "origin" | "check_in">;
-/** Riga del flusso attuale (nata come richiesta), con check-in tra qualche mese. */
+/** Riga nata come richiesta (flusso dismesso), con check-in tra qualche mese. */
 const row = (status: BookingRow["status"], over: Partial<Flow> = {}): Flow => ({
   status,
   hold_expires_at: null,
@@ -60,18 +57,18 @@ describe("flusso della richiesta: transizioni", () => {
     expect(canApprove(row("request", { hold_expires_at: NOW - H }))).toBe(true); // scaduta, cron non ancora passato
   });
 
-  it("non si riapre ciò che era già stato approvato o era un vecchio hold", () => {
+  it("non si riapre ciò che era già stato approvato o era un hold", () => {
     const lapsed = row("expired", { hold_expires_at: NOW - H });
     expect(isExpiredRequest(lapsed)).toBe(true);
     expect(isExpiredRequest(row("expired", { decided_at: NOW - 30 * H }))).toBe(false); // approvata e mai pagata
-    expect(isExpiredRequest(row("expired", { stripe_session_id: "cs_1" }))).toBe(false); // vecchio hold
+    expect(isExpiredRequest(row("expired", { stripe_session_id: "cs_1" }))).toBe(false); // hold
     expect(canApprove(row("expired", { decided_at: NOW - 30 * H }))).toBe(false);
     expect(canApprove(row("expired", { stripe_session_id: "cs_1" }))).toBe(false);
     expect(isExpiredRequest(request)).toBe(false);
   });
 
-  it("una riga del vecchio flusso scaduta senza sessione Stripe non è una richiesta da riaprire", () => {
-    // Vecchio /api/checkout: creazione della sessione fallita, hold marcato 'expired' senza session id.
+  it("un pagamento immediato scaduto senza sessione Stripe non è una richiesta da riaprire", () => {
+    // /api/checkout: creazione della sessione fallita, hold marcato 'expired' senza session id.
     const legacy = row("expired", { origin: "hold", hold_expires_at: NOW - H });
     expect(isExpiredRequest(legacy)).toBe(false);
     expect(canApprove(legacy)).toBe(false);
@@ -111,8 +108,7 @@ describe("flusso della richiesta: transizioni", () => {
 });
 
 describe("flusso della richiesta: scadenze", () => {
-  it("48 ore per rispondere, 24 per pagare, margine più lungo della sessione Stripe", () => {
-    expect(REQUEST_MS).toBe(48 * H);
+  it("24 ore per pagare un'approvata, date occupate più a lungo della sessione Stripe", () => {
     expect(PAY_MS).toBe(24 * H);
     expect(PAY_GRACE_MS).toBeGreaterThan(SESSION_SEC * 1000);
     expect(SESSION_SEC).toBeGreaterThanOrEqual(30 * 60); // minimo di Stripe
@@ -179,9 +175,9 @@ describe("flusso della richiesta: conflitti", () => {
   });
 
   it("al pagamento di un'approvata: una prenotazione di un ospite sul portale va segnalata, le date chiuse no", () => {
-    expect(overbookingSources(approved, [guest], NOW)).toEqual([KROSS_GUEST]);
-    expect(overbookingSources(approved, [kross, guest], NOW)).toEqual([KROSS_GUEST]);
-    expect(overbookingSources(approved, [kross, guest, other], NOW)).toEqual([KROSS_GUEST, DIRECT]);
+    expect(overbookingSources(approved, [guest])).toEqual([KROSS_GUEST]);
+    expect(overbookingSources(approved, [kross, guest])).toEqual([KROSS_GUEST]);
+    expect(overbookingSources(approved, [kross, guest, other])).toEqual([KROSS_GUEST, DIRECT]);
   });
 
   it("nomi leggibili delle fonti per gli avvisi ai proprietari", () => {
@@ -193,40 +189,24 @@ describe("flusso della richiesta: conflitti", () => {
   });
 
   it("al pagamento di un'approvata: il blocco su Krossbooking è il suo, non un overbooking", () => {
-    expect(overbookingSources(approved, [kross], NOW)).toEqual([]);
-    expect(overbookingSources(approved, [], NOW)).toEqual([]);
-    // Vale anche se il pagamento arriva dopo la scadenza.
-    expect(overbookingSources(approved, [kross], NOW + 48 * H)).toEqual([]);
+    expect(overbookingSources(approved, [kross])).toEqual([]);
+    expect(overbookingSources(approved, [])).toEqual([]);
   });
 
   it("al pagamento di un'approvata: un'altra prenotazione o un'altra fonte vanno segnalate", () => {
-    expect(overbookingSources(approved, [kross, other], NOW)).toEqual([DIRECT]);
-    expect(overbookingSources(approved, [kross, family], NOW)).toEqual(["famiglia"]);
-    expect(overbookingSources(approved, [{ source: "manual", nights: ["2027-03-01"] }, { source: "airbnb", nights: ["2027-03-02"] }], NOW)).toEqual(["manual", "airbnb"]);
+    expect(overbookingSources(approved, [kross, other])).toEqual([DIRECT]);
+    expect(overbookingSources(approved, [kross, family])).toEqual(["famiglia"]);
+    expect(overbookingSources(approved, [{ source: "manual", nights: ["2027-03-01"] }, { source: "airbnb", nights: ["2027-03-02"] }])).toEqual(["manual", "airbnb"]);
   });
 
-  it("vecchio hold: nessun controllo se valido, ogni fonte se scaduto", () => {
-    expect(overbookingSources(row("hold", { hold_expires_at: NOW + MIN }), [kross, other], NOW)).toEqual([]);
-    expect(overbookingSources(row("hold", { hold_expires_at: NOW - MIN }), [kross, other], NOW)).toEqual(["krossbooking", DIRECT]);
+  it("pagamento immediato: un blocco comparso mentre l'ospite pagava va segnalato, da qualunque fonte", () => {
+    expect(overbookingSources(row("hold"), [])).toEqual([]);
+    expect(overbookingSources(row("hold"), [kross, guest, other])).toEqual(["krossbooking", KROSS_GUEST, DIRECT]);
   });
 
   it("stati inattesi: ogni fonte è un possibile conflitto", () => {
-    expect(overbookingSources(row("expired"), [kross], NOW)).toEqual(["krossbooking"]);
-    expect(overbookingSources(row("request", { hold_expires_at: NOW + H }), [kross, family], NOW)).toEqual(["krossbooking", "famiglia"]);
-  });
-});
-
-describe("flusso della richiesta: tetti alle richieste in attesa", () => {
-  it("il tetto per email scatta prima di quello, molto più largo, per casa", () => {
-    expect(pendingLimit({ house: 0, email: 0 })).toBeNull();
-    expect(pendingLimit({ house: 5, email: MAX_PENDING_PER_EMAIL - 1 })).toBeNull();
-    expect(pendingLimit({ house: 5, email: MAX_PENDING_PER_EMAIL })).toBe("TOO_MANY_OWN_REQUESTS");
-    expect(pendingLimit({ house: MAX_PENDING_PER_HOUSE - 1, email: 0 })).toBeNull();
-    expect(pendingLimit({ house: MAX_PENDING_PER_HOUSE, email: 0 })).toBe("TOO_MANY_REQUESTS");
-    expect(pendingLimit({ house: MAX_PENDING_PER_HOUSE, email: MAX_PENDING_PER_EMAIL })).toBe("TOO_MANY_OWN_REQUESTS");
-    // Poche richieste vere per mesi diversi non devono chiudere la casa a tutti gli altri.
-    expect(MAX_PENDING_PER_HOUSE).toBeGreaterThanOrEqual(20);
-    expect(MAX_PENDING_PER_EMAIL).toBeLessThan(MAX_PENDING_PER_HOUSE);
+    expect(overbookingSources(row("expired"), [kross])).toEqual(["krossbooking"]);
+    expect(overbookingSources(row("request", { hold_expires_at: NOW + H }), [kross, family])).toEqual(["krossbooking", "famiglia"]);
   });
 });
 
@@ -251,16 +231,5 @@ describe("flusso della richiesta: varie", () => {
     expect(isSyncStale(NOW - SYNC_STALE_MS, NOW)).toBe(false);
     expect(isSyncStale(NOW - SYNC_STALE_MS - 1, NOW)).toBe(true);
     expect(isSyncStale(NOW - 3 * H, NOW)).toBe(false);
-  });
-
-  it("età dell'ultimo sync in parole", () => {
-    expect(ageText(null, NOW)).toBe("mai");
-    expect(ageText(NOW, NOW)).toBe("0 minuti fa");
-    expect(ageText(NOW - MIN, NOW)).toBe("1 minuto fa");
-    expect(ageText(NOW - 12 * MIN, NOW)).toBe("12 minuti fa");
-    expect(ageText(NOW - H, NOW)).toBe("1 ora fa");
-    expect(ageText(NOW - 3 * H, NOW)).toBe("3 ore fa");
-    expect(ageText(NOW - 72 * H, NOW)).toBe("3 giorni fa");
-    expect(ageText(NOW + MIN, NOW)).toBe("0 minuti fa"); // orologi sfasati
   });
 });
