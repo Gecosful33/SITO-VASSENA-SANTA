@@ -11,12 +11,10 @@ import {
   getBooking,
   getPropertyBySlug,
   getRatePeriods,
-  getSyncState,
   insertBookingIfFree,
   listProperties,
   listSyncState,
   occupiedNights,
-  pendingRequestCounts,
   type PropertyRow,
   replaceBlockedNights,
   replaceBlockedNightsStmts,
@@ -30,13 +28,11 @@ import {
   sendRequestApproved,
   sendRequestDeclined,
   sendRequestExpired,
-  sendRequestReceived,
 } from "./email";
 import { isSameOriginWrite, verifyAccess } from "./access";
 import { serveStatic } from "./static";
 import { bearerToken, CASECAL_MAX_BYTES, type CasecalProperty, parseCasecalBody, tokenMatches } from "./casecal";
 import {
-  ageText,
   approveBlock,
   canDecline,
   canPay,
@@ -46,24 +42,19 @@ import {
   isExpiredRequest,
   isSyncStale,
   KROSS_GUEST,
-  MAX_PENDING_PER_EMAIL,
-  MAX_PENDING_PER_HOUSE,
   overbookingSources,
   PAY_GRACE_MS,
   PAY_MS,
   payBy,
   paymentConfirms,
   payPath,
-  pendingLimit,
   REOPEN_MS,
-  REQUEST_MS,
   SESSION_SEC,
   sourceLabel,
   splitConflicts,
 } from "./flow";
 
 const CALENDAR_DAYS = 400;
-const PENDING_LIMITS = { perHouse: MAX_PENDING_PER_HOUSE, perEmail: MAX_PENDING_PER_EMAIL };
 
 const app = new Hono<{ Bindings: Env; Variables: { admin: string } }>();
 
@@ -127,7 +118,7 @@ app.post("/api/quote", async (c) => {
   return c.json({ quote: r.quote });
 });
 
-interface RequestBody extends QuoteBody {
+interface CheckoutBody extends QuoteBody {
   name: string;
   email: string;
   phone?: string;
@@ -139,11 +130,11 @@ interface RequestBody extends QuoteBody {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Richiesta di prenotazione: nessun addebito. Le date restano occupate 48 ore, il tempo per i proprietari
- * di verificare su Krossbooking e approvare o rifiutare dall'admin; si paga solo dopo l'approvazione.
+ * Prenotazione con pagamento immediato: le date restano occupate ('hold') per la durata della sessione Stripe
+ * e l'ospite passa subito al pagamento. La conferma arriva dal webhook, senza approvazione dei proprietari.
  */
-app.post("/api/requests", async (c) => {
-  const body = await c.req.json<RequestBody>().catch(() => null);
+app.post("/api/checkout", async (c) => {
+  const body = await c.req.json<CheckoutBody>().catch(() => null);
   if (!body) return c.json({ error: "BAD_REQUEST" }, 400);
   const name = String(body.name ?? "").trim().slice(0, 120);
   const email = String(body.email ?? "").trim().slice(0, 200);
@@ -156,12 +147,6 @@ app.post("/api/requests", async (c) => {
   const { prop, quote } = r;
 
   const now = Date.now();
-  // Tetti alle richieste in attesa (per email e per casa): qui per dare all'ospite il motivo preciso,
-  // e di nuovo dentro l'inserimento atomico, perché richieste concorrenti non li superino.
-  const overLimit = async () => pendingLimit(await pendingRequestCounts(c.env.DB, prop.id, email, now));
-  const limit = await overLimit();
-  if (limit) return c.json({ error: limit }, 429);
-
   const booking: BookingRow = {
     id: crypto.randomUUID(),
     property_id: prop.id,
@@ -176,26 +161,34 @@ app.post("/api/requests", async (c) => {
     lang,
     total: quote.total,
     breakdown: JSON.stringify(quote),
-    status: "request",
+    status: "hold",
     stripe_session_id: null,
-    hold_expires_at: now + REQUEST_MS,
+    hold_expires_at: now + PAY_GRACE_MS,
     created_at: now,
     decided_at: null,
-    origin: "request",
+    origin: "hold",
   };
-  if (!(await insertBookingIfFree(c.env.DB, booking, PENDING_LIMITS, now))) {
-    const raced = await overLimit();
-    return raced ? c.json({ error: raced }, 429) : c.json({ error: "NOT_AVAILABLE" }, 409);
+  if (!(await insertBookingIfFree(c.env.DB, booking, now))) return c.json({ error: "NOT_AVAILABLE" }, 409);
+
+  try {
+    const session = await createCheckoutSession(c.env.STRIPE_SECRET_KEY, {
+      bookingId: booking.id,
+      customerEmail: email,
+      locale: lang,
+      expiresAt: Math.floor(now / 1000) + SESSION_SEC,
+      successUrl: `${c.env.SITE_URL}${confirmPath(lang, booking.id)}&pagato=1`,
+      cancelUrl: `${c.env.SITE_URL}/${lang}/${prop.slug}/?cancelled=1`,
+      lineItems: lineItemsFor(booking, prop),
+    });
+    await c.env.DB.prepare("UPDATE bookings SET stripe_session_id = ? WHERE id = ?").bind(session.id, booking.id).run();
+    return c.json({ url: session.url });
+  } catch (e) {
+    // Nessuna pagina di pagamento: le date tornano subito libere.
+    await c.env.DB.prepare("UPDATE bookings SET status = 'expired' WHERE id = ?").bind(booking.id).run();
+    console.error(e);
+    return c.json({ error: "PAYMENT_UNAVAILABLE" }, 502);
   }
-
-  c.executionCtx.waitUntil(notifyRequest(c.env, booking, prop, now));
-  return c.json({ id: booking.id, url: confirmPath(lang, booking.id) });
 });
-
-async function notifyRequest(env: Env, b: BookingRow, prop: PropertyRow, now: number) {
-  const sync = await getSyncState(env.DB, prop.id, "krossbooking");
-  await sendRequestReceived(env, b, prop, ageText(sync?.synced_at, now));
-}
 
 /** Stato prenotazione per la pagina di conferma (id = UUID non indovinabile). */
 app.get("/api/bookings/:id", async (c) => {
@@ -236,7 +229,7 @@ function lineItemsFor(b: BookingRow, prop: PropertyRow): LineItem[] {
 }
 
 /**
- * "Paga ora": solo per una prenotazione approvata ed entro la scadenza. Crea al momento una sessione Stripe
+ * "Paga ora" delle richieste approvate, nate quando il sito funzionava su richiesta: solo entro la scadenza. Crea al momento una sessione Stripe
  * (dura mezz'ora; a ogni clic se ne crea una nuova) e vi reindirizza l'ospite.
  * In ogni altro caso riporta alla pagina di stato, che spiega com'è messa la prenotazione.
  * Le sessioni precedenti non vengono chiuse: il link arriva per email e i filtri antispam lo aprono da soli,
@@ -320,7 +313,7 @@ async function settlePayment(
     // Quali fonti contano come conflitto dipende dallo stato: vedi overbookingSources (le date che il
     // proprietario ha chiuso su Krossbooking per questo ospite non sono un overbooking; una prenotazione
     // di un ospite sul portale sì).
-    const sources = overbookingSources(b, await bookingConflicts(env.DB, b, now), now);
+    const sources = overbookingSources(b, await bookingConflicts(env.DB, b, now));
     const res = await env.DB.prepare(
       "UPDATE bookings SET status = 'paid', hold_expires_at = NULL, stripe_session_id = ? WHERE id = ? AND status = ?",
     )
@@ -368,17 +361,16 @@ app.post("/api/stripe/webhook", async (c) => {
   const bookingId = session.client_reference_id;
   if (!bookingId) return c.text("ignored");
 
-  // Carta: "completed" con payment_status "paid". Le sessioni nuove accettano solo carta (vedi
-  // createCheckoutSession); "async_payment_*" resta per le sessioni del vecchio flusso, che ammettevano
-  // anche metodi a incasso differito.
+  // Carta: "completed" con payment_status "paid". Le sessioni accettano solo carta (vedi
+  // createCheckoutSession): "async_payment_*" copre eventuali metodi a incasso differito.
   const paid =
     (event.type === "checkout.session.completed" && session.payment_status === "paid") ||
     event.type === "checkout.session.async_payment_succeeded";
   if (paid) {
     await settlePayment(c.env, c.executionCtx, bookingId, session.id);
   } else if (event.type === "checkout.session.async_payment_failed") {
-    // Solo i vecchi hold decadono. Una prenotazione approvata resta tale: l'ospite può riprovare con una
-    // nuova sessione fino alla scadenza del pagamento.
+    // Decade l'hold. Una richiesta approvata resta tale: l'ospite può riprovare con una nuova sessione fino
+    // alla scadenza del pagamento.
     const res = await c.env.DB.prepare("UPDATE bookings SET status = 'expired' WHERE id = ? AND status = 'hold'")
       .bind(bookingId)
       .run();
@@ -467,7 +459,7 @@ app.post("/api/sync/casecal", async (c) => {
 });
 
 /**
- * Export iCal: prenotazioni dirette (pagate, richieste e approvazioni in corso) + blocchi manuali
+ * Export iCal: prenotazioni dirette (pagate o in corso di pagamento, e le ultime richieste aperte) + blocchi manuali
  * (+ eventi dell'altra OTA se ?for=airbnb|booking), così il sito fa da hub tra i calendari.
  * ?for=krossbooking è il feed per il gestore: solo prenotazioni dirette e blocchi manuali.
  * Le notti ricevute dall'app (source 'krossbooking' e 'famiglia') non vengono mai esportate: vedi icalExportSources.
@@ -810,7 +802,7 @@ export async function expireStale(env: Env, now = Date.now()) {
     const prop = props.find((p) => p.id === b.property_id);
     if (prop) await sendRequestExpired(env, b, prop, b.status === "approved").catch(console.error);
   }
-  // Vecchio flusso: hold mai pagati.
+  // Hold mai pagati: le date sono già libere da hold_expires_at, qui si chiude solo la riga.
   await env.DB.prepare("UPDATE bookings SET status = 'expired' WHERE status = 'hold' AND hold_expires_at < ?")
     .bind(now - 24 * 3600_000)
     .run();

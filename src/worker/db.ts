@@ -31,12 +31,12 @@ export interface BookingRow {
   breakdown: string;
   status: BookingStatus;
   stripe_session_id: string | null;
-  /** Fino a quando la riga occupa il calendario (richiesta: 48 h; approvata: scadenza del pagamento). */
+  /** Fino a quando la riga occupa il calendario (hold: sessione Stripe; richiesta: 48 h; approvata: scadenza del pagamento). */
   hold_expires_at: number | null;
   created_at: number;
   /** Momento dell'approvazione o del rifiuto. */
   decided_at: number | null;
-  /** Com'è nata la riga: 'request' = richiesta da approvare; 'hold' = vecchio flusso a pagamento immediato. */
+  /** Com'è nata la riga: 'hold' = pagamento immediato; 'request' = richiesta da approvare (flusso dismesso). */
   origin: "hold" | "request";
 }
 
@@ -79,8 +79,8 @@ export async function getRatePeriods(db: D1Database, propertyId: number) {
 }
 
 /**
- * Condizione SQL, definita una sola volta: la prenotazione occupa il calendario se è pagata oppure è una
- * richiesta, un'approvazione in attesa di pagamento o un vecchio hold non ancora scaduti.
+ * Condizione SQL, definita una sola volta: la prenotazione occupa il calendario se è pagata oppure è un
+ * hold (pagamento in corso), una richiesta o un'approvazione in attesa di pagamento non ancora scaduti.
  * `nowParam` è il segnaposto dell'istante corrente (epoch ms), `alias` l'eventuale alias della tabella.
  */
 export function activeBookingSql(nowParam = "?", alias = ""): string {
@@ -177,38 +177,11 @@ function nextDay(iso: string) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Tetti alle richieste in attesa di risposta (vedi MAX_PENDING_* in flow.ts). */
-export interface PendingLimits {
-  perHouse: number;
-  perEmail: number;
-}
-
-const PENDING_SQL = "status = 'request' AND hold_expires_at >";
-
-/** Richieste in attesa di risposta: per la casa e, su tutte le case, per l'indirizzo email di chi scrive. */
-export async function pendingRequestCounts(db: D1Database, propertyId: number, email: string, now = Date.now()) {
-  const r = await db
-    .prepare(
-      `SELECT COALESCE(SUM(property_id = ?1), 0) AS house, COALESCE(SUM(lower(guest_email) = lower(?2)), 0) AS email
-       FROM bookings WHERE ${PENDING_SQL} ?3`,
-    )
-    .bind(propertyId, email, now)
-    .first<{ house: number; email: number }>();
-  return { house: r?.house ?? 0, email: r?.email ?? 0 };
-}
-
 /**
- * Inserisce la prenotazione (oggi sempre una richiesta) solo se l'intervallo è libero e i tetti alle
- * richieste in attesa non sono raggiunti. Singolo statement INSERT…SELECT…WHERE: SQLite lo esegue in modo
- * atomico, quindi due richieste concorrenti per le stesse notti non possono entrambe riuscire, e nemmeno
- * superare insieme i tetti.
+ * Inserisce la prenotazione solo se l'intervallo è libero. Singolo statement INSERT…SELECT…WHERE: SQLite lo
+ * esegue in modo atomico, quindi due ospiti che pagano insieme per le stesse notti non possono entrambi riuscire.
  */
-export async function insertBookingIfFree(
-  db: D1Database,
-  b: BookingRow,
-  limits: PendingLimits,
-  now = Date.now(),
-): Promise<boolean> {
+export async function insertBookingIfFree(db: D1Database, b: BookingRow, now = Date.now()): Promise<boolean> {
   const res = await db
     .prepare(
       `INSERT INTO bookings (id, property_id, check_in, check_out, adults, children, guest_name, guest_email, guest_phone, notes, lang, total, breakdown, status, stripe_session_id, hold_expires_at, created_at, origin)
@@ -218,8 +191,7 @@ export async function insertBookingIfFree(
            AND ${activeBookingSql("?15")}
        ) AND NOT EXISTS (
          SELECT 1 FROM blocked_dates WHERE property_id = ?2 AND night >= ?3 AND night < ?4
-       ) AND (SELECT COUNT(*) FROM bookings WHERE property_id = ?2 AND ${PENDING_SQL} ?15) < ?18
-         AND (SELECT COUNT(*) FROM bookings WHERE lower(guest_email) = lower(?8) AND ${PENDING_SQL} ?15) < ?19`,
+       )`,
     )
     .bind(
       b.id,
@@ -239,8 +211,6 @@ export async function insertBookingIfFree(
       now,
       b.status,
       b.origin,
-      limits.perHouse,
-      limits.perEmail,
     )
     .run();
   return (res.meta.changes ?? 0) > 0;
@@ -303,11 +273,4 @@ export function syncStateStmt(db: D1Database, s: SyncStateRow): D1PreparedStatem
 
 export async function listSyncState(db: D1Database) {
   return (await db.prepare("SELECT * FROM sync_state").all<SyncStateRow>()).results;
-}
-
-export async function getSyncState(db: D1Database, propertyId: number, source: string) {
-  return db
-    .prepare("SELECT * FROM sync_state WHERE property_id = ? AND source = ?")
-    .bind(propertyId, source)
-    .first<SyncStateRow>();
 }

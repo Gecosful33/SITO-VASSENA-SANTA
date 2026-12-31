@@ -42,9 +42,9 @@
 <body>
 <header><h1>Pannello prenotazioni</h1><span id="who" class="mut" style="color:#bbb"></span></header>
 <main>
-  <section>
+  <section id="oldreq" hidden>
     <h2>Richieste in attesa <span id="reqcount" class="pill"></span></h2>
-    <p class="mut">L’ospite non ha ancora pagato nulla e le date restano occupate sul sito per 48 ore. <strong>Prima di approvare</strong> verifica su Krossbooking che le date siano libere <strong>e bloccale lì</strong>: il sito legge il gestionale ma non può scriverci. Dopo l’approvazione l’ospite riceve il link e ha 24 ore per pagare; senza risposta la richiesta scade e l’ospite viene avvisato.</p>
+    <p class="mut">Ricevute quando il sito funzionava su richiesta: ora gli ospiti pagano subito e non ne arrivano di nuove. L’ospite non ha ancora pagato nulla e le date restano occupate sul sito per 48 ore. <strong>Prima di approvare</strong> verifica su Krossbooking che le date siano libere <strong>e bloccale lì</strong>: il sito legge il gestionale ma non può scriverci. Dopo l’approvazione l’ospite riceve il link e ha 24 ore per pagare; senza risposta la richiesta scade e l’ospite viene avvisato.</p>
     <div id="requests"></div>
     <h3>Approvate, in attesa di pagamento</h3>
     <table id="approved"><thead><tr><th>Casa</th><th>Date</th><th>Ospite</th><th>Totale</th><th>Da pagare entro</th><th>Stato delle date</th><th></th></tr></thead><tbody></tbody></table>
@@ -81,7 +81,7 @@ const KROSS_GUEST = "krossbooking-ospite";
 const SOURCES = { manual: "Blocco manuale", airbnb: "Airbnb", booking: "Booking.com", krossbooking: "Krossbooking: date chiuse", [KROSS_GUEST]: "Krossbooking: PRENOTAZIONE di un ospite", famiglia: "Famiglia (Chi usa la casa)", diretta: "Altra prenotazione diretta" };
 const APPROVE_ERRORS = { past: "Non si può approvare: il check-in è già passato.", too_old: "Non si può più approvare: la richiesta è scaduta da oltre 14 giorni.", wrong_status: "Questa richiesta non è più in attesa (già decisa, pagata o scaduta)." };
 const hasGuestBooking = (conflicts) => conflicts.some((c) => c.source === KROSS_GUEST);
-const STATI = { request: "Richiesta", approved: "Approvata, da pagare", paid: "Pagata", declined: "Rifiutata", cancelled: "Annullata", expired: "Scaduta", hold: "Hold (vecchio flusso)" };
+const STATI = { request: "Richiesta", approved: "Approvata, da pagare", paid: "Pagata", declined: "Rifiutata", cancelled: "Annullata", expired: "Scaduta", hold: "Pagamento in corso" };
 const srcLabel = (s) => SOURCES[s] || s;
 const nightsCount = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const fmtTs = (ms) => new Date(ms).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -139,11 +139,11 @@ function reqCard(b, d, props) {
 /** Stato delle sincronizzazioni dall'app «Calendario case» per una casa, con avviso se il gestionale tace da 8 ore. */
 function syncBox(p, now) {
   const line = (label, r) => `<li>${label}: ${r
-    ? `ricevuto il ${fmtTs(r.synced_at)} (${span(now - r.synced_at)} fa) · ${r.nights} notti occupate${r.fetched_at ? ` · portale letto il ${fmtTs(Date.parse(r.fetched_at))}` : ""}${r.covered_to ? ` · letto fino al ${r.covered_to} (oltre, il sito non accetta richieste)` : ""}`
+    ? `ricevuto il ${fmtTs(r.synced_at)} (${span(now - r.synced_at)} fa) · ${r.nights} notti occupate${r.fetched_at ? ` · portale letto il ${fmtTs(Date.parse(r.fetched_at))}` : ""}${r.covered_to ? ` · letto fino al ${r.covered_to} (oltre, il sito non accetta prenotazioni)` : ""}`
     : "mai ricevuto"}</li>`;
   const k = p.sync.krossbooking;
   const warn = p.sync.stale
-    ? `<p class="warnbox"><strong>Attenzione:</strong> ${k ? `da Krossbooking non arrivano dati da ${span(now - k.synced_at)}` : "da Krossbooking non è mai arrivato alcun dato"}. Il calendario del sito può mostrare libere date già occupate: controlla il gestionale prima di approvare una richiesta e verifica che l’app «Calendario case» stia girando.</p>`
+    ? `<p class="warnbox"><strong>Attenzione:</strong> ${k ? `da Krossbooking non arrivano dati da ${span(now - k.synced_at)}` : "da Krossbooking non è mai arrivato alcun dato"}. Il calendario del sito può mostrare libere date già occupate: gli ospiti possono prenotarle e pagarle. Controlla il gestionale, blocca qui sotto le date già vendute e verifica che l’app «Calendario case» stia girando.</p>`
     : "";
   return `${warn}<ul class="mut">${line("Krossbooking (gestore)", k)}${line("Famiglia (Chi usa la casa)", p.sync.famiglia)}</ul>`;
 }
@@ -167,6 +167,7 @@ async function load() {
   const requests = d.bookings.filter((b) => b.status === "request");
   const approved = d.bookings.filter((b) => b.status === "approved");
   const lapsed = d.bookings.filter((b) => b.expired_request);
+  document.getElementById("oldreq").hidden = !(requests.length || approved.length || lapsed.length);
   const count = document.getElementById("reqcount");
   count.textContent = requests.length; count.className = "pill" + (requests.length ? " count" : "");
   document.getElementById("requests").innerHTML = requests.map((b) => reqCard(b, d, props)).join("") || `<p class="mut">Nessuna richiesta in attesa.</p>`;

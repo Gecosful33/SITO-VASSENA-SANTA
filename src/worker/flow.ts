@@ -1,21 +1,24 @@
-// Regole della prenotazione su richiesta: stati, scadenze e controlli. Puro, senza I/O.
+// Regole di pagamento e scadenze delle prenotazioni. Puro, senza I/O.
+//
+// Flusso attuale, pagamento immediato (POST /api/checkout):
+//
+//   hold ──pagamento Stripe──▶ paid
+//     └──sessione scaduta──▶ expired
+//
+// Flusso su richiesta, dismesso: il sito non crea più righe 'request', ma quelle già ricevute si possono
+// ancora approvare, rifiutare e pagare finché non scadono.
 //
 //   request ──approva──▶ approved ──pagamento Stripe──▶ paid
 //      │                    │
 //      ├──rifiuta──▶ declined ◀──rifiuta──┤
 //      └──48 h senza risposta──▶ expired ◀──24 h senza pagamento──┘
-//
-// 'hold' è lo stato del vecchio flusso (pagamento immediato): non se ne creano più, ma le righe
-// esistenti restano valide.
 import type { BookingRow, Conflict } from "./db";
 
-/** Tempo per rispondere a una richiesta: per 48 ore le date restano occupate sul sito. */
-export const REQUEST_MS = 48 * 3600_000;
 /** Tempo per pagare dopo l'approvazione. */
 export const PAY_MS = 24 * 3600_000;
 /** Durata della sessione Stripe: il minimo ammesso è 30 minuti, un minuto in più evita rifiuti per pochi secondi. */
 export const SESSION_SEC = 31 * 60;
-/** Margine che copre una sessione Stripe già aperta (deve superare SESSION_SEC). */
+/** Per quanto le date restano occupate da quando si apre una sessione Stripe (deve superare SESSION_SEC). */
 export const PAY_GRACE_MS = 35 * 60_000;
 /** Oltre questo tempo senza dati dal gestionale l'admin mostra un avviso. */
 export const SYNC_STALE_MS = 8 * 3600_000;
@@ -28,24 +31,6 @@ export const DIRECT = "diretta";
  * Le date soltanto chiuse sul portale (codice "c") restano sotto la fonte 'krossbooking'.
  */
 export const KROSS_GUEST = "krossbooking-ospite";
-
-/**
- * Tetti alle richieste in attesa di risposta. Una richiesta non costa nulla, occupa le date per 48 ore e fa
- * partire due email verso un indirizzo non verificato: i tetti limitano gli abusi.
- * - per indirizzo email (su tutte le case): chi scrive non può accumulare richieste;
- * - per casa: solo un argine largo al numero di email e di richieste finte. Deve restare ben sopra la
- *   domanda reale, perché una volta raggiunto nessuno può più inviare richieste per quella casa.
- * Non sostituiscono un captcha o un limite per IP (vedi README, "Abusi del modulo").
- */
-export const MAX_PENDING_PER_EMAIL = 3;
-export const MAX_PENDING_PER_HOUSE = 20;
-
-/** Quale tetto è stato raggiunto (codice d'errore per il modulo), o null se la richiesta può entrare. */
-export function pendingLimit(counts: { house: number; email: number }): "TOO_MANY_OWN_REQUESTS" | "TOO_MANY_REQUESTS" | null {
-  if (counts.email >= MAX_PENDING_PER_EMAIL) return "TOO_MANY_OWN_REQUESTS";
-  if (counts.house >= MAX_PENDING_PER_HOUSE) return "TOO_MANY_REQUESTS";
-  return null;
-}
 
 /** Pagina di stato della prenotazione (conferma) nella lingua dell'ospite. */
 export function confirmPath(lang: string, id: string): string {
@@ -61,8 +46,8 @@ type Flow = Pick<BookingRow, "status" | "hold_expires_at" | "decided_at" | "stri
 
 /**
  * Una richiesta scaduta senza risposta: nata come richiesta, mai decisa e mai arrivata a una sessione di
- * pagamento. `origin` esclude le righe del vecchio flusso: anche un vecchio hold poteva finire 'expired'
- * senza sessione Stripe (creazione fallita), ma lì l'ospite non ha mai inviato una richiesta da approvare.
+ * pagamento. `origin` esclude i pagamenti immediati: anche un hold può finire 'expired' senza sessione
+ * Stripe (creazione fallita), ma lì l'ospite non ha mai inviato una richiesta da approvare.
  * La stessa regola, per le query, è expiredRequestSql in db.ts.
  */
 export function isExpiredRequest(b: Flow): boolean {
@@ -146,13 +131,12 @@ export function splitConflicts(conflicts: Conflict[]): { blocking: Conflict[]; f
  * (codice "b"), qualcuno può aver prenotato da un altro canale prima che le date venissero chiuse, anche
  * dopo l'approvazione. Può essere un falso allarme (il gestore ha registrato sul portale proprio questo
  * ospite), ma è l'unico caso in cui tacere nasconderebbe un doppione vero.
- * Per un vecchio 'hold' non scaduto le date erano garantite dall'inserimento atomico: nessun controllo.
- * In ogni altro caso (hold scaduto, stati inattesi) le date sono state libere per un po': conta ogni fonte.
+ * In ogni altro caso conta ogni fonte. Per un 'hold' le date erano libere quando l'ospite ha iniziato a pagare:
+ * un blocco comparso nel frattempo (sync di Krossbooking, Airbnb o Booking) è la prenotazione di qualcun altro.
  */
-export function overbookingSources(b: Flow, conflicts: Conflict[], now: number): string[] {
+export function overbookingSources(b: Pick<BookingRow, "status">, conflicts: Conflict[]): string[] {
   const sources = conflicts.map((c) => c.source);
   if (b.status === "approved") return sources.filter((s) => s !== "krossbooking");
-  if (b.status === "hold" && (b.hold_expires_at ?? 0) >= now) return [];
   return sources;
 }
 
@@ -178,14 +162,4 @@ export function paymentConfirms(status: BookingRow["status"]): boolean {
 
 export function isSyncStale(syncedAt: number | null | undefined, now: number): boolean {
   return syncedAt == null || now - syncedAt > SYNC_STALE_MS;
-}
-
-/** "mai", "12 minuti fa", "3 ore fa", "2 giorni fa": per l'email ai proprietari. */
-export function ageText(at: number | null | undefined, now: number): string {
-  if (at == null) return "mai";
-  const min = Math.max(0, Math.round((now - at) / 60_000));
-  if (min < 60) return min === 1 ? "1 minuto fa" : `${min} minuti fa`;
-  const h = Math.round(min / 60);
-  if (h < 48) return h === 1 ? "1 ora fa" : `${h} ore fa`;
-  return `${Math.round(h / 24)} giorni fa`;
 }

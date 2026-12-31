@@ -1,6 +1,8 @@
 // Integrazione Stripe via REST (nessun SDK: compatibile con il runtime Workers).
 
 const STRIPE_API = "https://api.stripe.com/v1";
+/** Versione fissata qui: senza, varrebbe quella dell'account e i parametri ammessi potrebbero cambiare. */
+const STRIPE_VERSION = "2026-09-30.endive";
 
 export interface LineItem {
   name: string;
@@ -35,11 +37,10 @@ export async function createCheckoutSession(
 ): Promise<{ id: string; url: string }> {
   const body = formEncode({
     mode: "payment",
-    // Solo carta (compresi Apple Pay e Google Pay): l'esito è immediato. Un metodo a incasso differito, come
-    // l'addebito SEPA, chiuderebbe la sessione senza aver pagato: la prenotazione resterebbe "approvata",
-    // scadrebbe con l'avviso "non ti è stato addebitato nulla" e l'incasso arriverebbe giorni dopo, a date
-    // ormai riaperte. Senza questa riga varrebbero i metodi attivi nella dashboard di Stripe.
-    payment_method_types: { 0: "card" },
+    // Solo carta, compresi Apple Pay e Google Pay: l'esito è immediato. Con un metodo a incasso differito, come
+    // l'addebito SEPA, i soldi arriverebbero giorni dopo, a date ormai riaperte. (Il vecchio parametro
+    // "payment_method_types" da questa versione dell'API dà errore 400.)
+    allowed_payment_method_types: { 0: "card" },
     customer_email: p.customerEmail,
     client_reference_id: p.bookingId,
     success_url: p.successUrl,
@@ -63,8 +64,9 @@ export async function createCheckoutSession(
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
-      // Una sessione nuova a ogni clic su "Paga ora": la chiave cambia con la scadenza, così due clic nello
-      // stesso secondo non creano doppioni ma un clic successivo non riceve una sessione ormai scaduta.
+      "Stripe-Version": STRIPE_VERSION,
+      // La chiave cambia con la scadenza: due clic su "Paga ora" nello stesso secondo non creano doppioni,
+      // ma un clic successivo non riceve una sessione ormai scaduta.
       "Idempotency-Key": `checkout-${p.bookingId}-${p.expiresAt}`,
     },
     body,
@@ -78,7 +80,7 @@ export async function createCheckoutSession(
 export async function expireCheckoutSession(secretKey: string, sessionId: string): Promise<void> {
   const res = await fetch(`${STRIPE_API}/checkout/sessions/${encodeURIComponent(sessionId)}/expire`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${secretKey}` },
+    headers: { Authorization: `Bearer ${secretKey}`, "Stripe-Version": STRIPE_VERSION },
   });
   // 400 = sessione già completata o scaduta: non c'è nulla da chiudere.
   if (!res.ok && res.status !== 400) console.error(`[stripe] expire ${sessionId}: HTTP ${res.status}`);

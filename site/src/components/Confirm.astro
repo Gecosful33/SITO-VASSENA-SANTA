@@ -5,7 +5,7 @@ import { ui, altLang, confirmPath, type Lang } from "../i18n/ui";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = ui[lang];
-// Un messaggio per ogni stato della richiesta (vedi src/worker/flow.ts).
+// Un messaggio per ogni stato della prenotazione (vedi src/worker/flow.ts).
 const s = {
   request: t.confirmRequest, approved: t.confirmApproved, paid: t.confirmPaid, declined: t.confirmDeclined,
   expired: t.confirmExpired, cancelled: t.confirmCancelled, pending: t.confirmPending, pendingLong: t.confirmPendingLong,
@@ -85,9 +85,11 @@ const s = {
     const b: Booking = await r.json();
     details(b);
     pay.hidden = true;
-    // In attesa del webhook Stripe: vecchio 'hold', oppure 'approved' subito dopo il pagamento
-    // (o con la scadenza appena passata mentre una sessione Stripe è ancora aperta).
-    const awaitingWebhook = b.status === "hold" || (b.status === "approved" && (fromStripe || !b.payUrl));
+    // In attesa del webhook Stripe: 'hold', oppure 'approved' subito dopo il pagamento (o con la scadenza appena
+    // passata mentre una sessione Stripe è ancora aperta). Chi torna da un pagamento riuscito resta in attesa
+    // anche se la riga risulta scaduta: non va mai detto "nessun addebito" a chi ha appena pagato.
+    const awaitingWebhook =
+      b.status === "hold" || (b.status === "approved" && !b.payUrl) || (fromStripe && ["approved", "expired"].includes(b.status));
     if (awaitingWebhook) {
       if (tries++ < 20) { msg.textContent = s.pending; setTimeout(poll, 2000); }
       else msg.textContent = s.pendingLong;
